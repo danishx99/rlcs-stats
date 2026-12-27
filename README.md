@@ -31,7 +31,7 @@ Built end-to-end as a portfolio project — data pipeline, API, and UI.
 Three layers:
 
 1. **Loader** (`src/`) — streaming CSV ingest with type coercion, idempotency via `row_hash`, and a unique-index dedupe guard. Per-row errors are logged but don't abort the run.
-2. **API** (`server/`) — REST endpoints for search, player/roster profiles, leaderboards, head-to-head compare, and an image proxy (resize + WebP + disk cache).
+2. **API** (`server/`) — REST endpoints for search, player/roster profiles, leaderboards, and head-to-head compare.
 3. **Web** (`web/`) — React SPA with global search, filters, player/team pages, comparison panel, and per-stat leaderboards.
 
 ## Quick start

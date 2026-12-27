@@ -80,6 +80,8 @@ async function saveEvents(index: SearchIndex) {
     };
     await save(`/api/events/${id}`, { teamsLimit: 256 });
     await save("/api/meta", filters);
+    // The event page asks once more before it fills in the season and split.
+    await save("/api/meta", { ...filters, season: undefined, split: undefined });
     for (const mode of ["avg", "total"]) {
       for (const metric of ["rating", "goals", "demos", "saves", "assists"]) {
         await save("/api/stats/top", { ...filters, event: label, metric, mode, limit: 10 });
