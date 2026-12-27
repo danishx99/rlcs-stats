@@ -11,3 +11,5 @@ cache/
 .sisyphus/
 plans/
 codebook.toml
+.vercel
+.env*

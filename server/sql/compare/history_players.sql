@@ -27,7 +27,8 @@ WITH player_rows AS (
 h2h_series AS (
   SELECT DISTINCT
     a.series_id,
-    a."Date"::date AS match_date,
+    -- One date per series: a series that runs past midnight must not be counted twice.
+    MIN(a."Date") OVER (PARTITION BY a.series_id)::date AS match_date,
     a."Round",
     a."Stage",
     a."Season",
