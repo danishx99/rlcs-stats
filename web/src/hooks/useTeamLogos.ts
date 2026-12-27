@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
-import { proxyImageUrl } from "../utils/normalize";
+import { imageUrl } from "../utils/normalize";
 
 const logoCache = new Map<string, string | null>();
 const pendingCache = new Map<string, Promise<string | null>>();
@@ -27,7 +27,7 @@ async function resolveTeamLogo(team: string): Promise<string | null> {
       const options = [...(response.teams ?? []), ...(response.rosters ?? [])];
       const exact = options.find((entry) => normalizeTeamKey(entry.label) === key);
       const best = exact ?? options[0];
-      const image = proxyImageUrl(best?.meta?.photoUrl ?? null, { size: 128 });
+      const image = imageUrl(best?.meta?.photoUrl ?? null, { size: 128 });
       logoCache.set(key, image);
       return image;
     } catch (error) {

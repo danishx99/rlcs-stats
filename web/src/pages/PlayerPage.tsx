@@ -11,7 +11,7 @@ import PlayerSeasonPanel from "../components/player/PlayerSeasonPanel";
 import { useMeta } from "../hooks/useMeta";
 import { formatAliases } from "../utils/aliases";
 import { computeAge, formatDate } from "../utils/date";
-import { normalizeSocialLink, proxyImageUrl, DEFAULT_PLAYER_PHOTO } from "../utils/normalize";
+import { normalizeSocialLink, imageUrl, DEFAULT_PLAYER_PHOTO } from "../utils/normalize";
 import { resolveTeamRosterId } from "../utils/team-routing";
 import PanelState from "../components/ui/PanelState";
 import SkeletonBlock from "../components/ui/SkeletonBlock";
@@ -244,10 +244,10 @@ export default function PlayerPage() {
           <div className="player-overview-head">
             <div className="profile-media">
               <img
-                src={proxyImageUrl(playerProfile.photoUrl) ?? proxyImageUrl(DEFAULT_PLAYER_PHOTO)!}
+                src={imageUrl(playerProfile.photoUrl) ?? DEFAULT_PLAYER_PHOTO}
                 alt={playerProfile.handle ?? playerProfile.playerName ?? "Player"}
                 loading="lazy"
-                onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_PLAYER_PHOTO)!; }}
+                onError={(e) => { e.currentTarget.src = DEFAULT_PLAYER_PHOTO; }}
               />
             </div>
             <div className="player-overview-name">

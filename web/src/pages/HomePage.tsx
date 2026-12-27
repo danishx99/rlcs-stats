@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { SearchResponse, StatOption } from "../types/api";
 import { api } from "../api";
 import { useAsyncResource } from "../hooks/useAsyncResource";
-import { proxyImageUrl, DEFAULT_PLAYER_PHOTO, DEFAULT_TEAM_LOGO } from "../utils/normalize";
+import { imageUrl, DEFAULT_PLAYER_PHOTO, DEFAULT_TEAM_LOGO } from "../utils/normalize";
 import { formatStat } from "../utils/format";
 import { toOrgRosterId } from "../utils/roster";
 import TeamNameWithLogo from "../components/TeamNameWithLogo";
@@ -19,7 +19,7 @@ const SEARCH_DEBOUNCE_MS = 200;
 const PLAYER_SEARCH_DEBOUNCE_MS = 200;
 const HOME_SEARCH_AVATAR_PX = 80;
 const HOME_STANDINGS_LOGO_PX = 80;
-const HOME_FEATURED_PHOTO_PX = 560;
+const HOME_FEATURED_PHOTO_PX = 512;
 const HOME_PLAYER_SEARCH_AVATAR_PX = 80;
 const ROTATING_FEATURED_METRICS = ["rating", "goals", "saves", "demos", "shots", "assists"] as const;
 const HOME_TRACK = {
@@ -252,8 +252,8 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                   <div className="dash-search-group">
                     <div className="dash-search-group-title">Players</div>
                     {players.slice(0, 5).map((p) => {
-                      const img = proxyImageUrl(p.meta?.photoUrl, { size: HOME_SEARCH_AVATAR_PX })
-                        ?? proxyImageUrl(DEFAULT_PLAYER_PHOTO)!;
+                      const img = imageUrl(p.meta?.photoUrl, { size: HOME_SEARCH_AVATAR_PX })
+                        ?? DEFAULT_PLAYER_PHOTO;
                       return (
                         <Link
                           key={p.id}
@@ -267,7 +267,7 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                               alt=""
                               loading="lazy"
                               decoding="async"
-                              onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_PLAYER_PHOTO)!; }}
+                              onError={(e) => { e.currentTarget.src = DEFAULT_PLAYER_PHOTO; }}
                             />
                           </div>
                           <div className="dash-search-item-info">
@@ -284,8 +284,8 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                   <div className="dash-search-group">
                     <div className="dash-search-group-title">Teams</div>
                     {teams.slice(0, 5).map((team) => {
-                      const img = proxyImageUrl(team.meta?.photoUrl, { size: HOME_SEARCH_AVATAR_PX })
-                        ?? proxyImageUrl(DEFAULT_TEAM_LOGO)!;
+                      const img = imageUrl(team.meta?.photoUrl, { size: HOME_SEARCH_AVATAR_PX })
+                        ?? DEFAULT_TEAM_LOGO;
                       return (
                         <Link
                           key={team.id}
@@ -299,7 +299,7 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                               alt=""
                               loading="lazy"
                               decoding="async"
-                              onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_TEAM_LOGO)!; }}
+                              onError={(e) => { e.currentTarget.src = DEFAULT_TEAM_LOGO; }}
                             />
                           </div>
                           <div className="dash-search-item-info">
@@ -436,7 +436,7 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
               ? standings.rows.slice(0, 8).map((row) => {
                   const maxPts = standings.rows[0].points || 1;
                   const barWidth = Math.round((row.points / maxPts) * 100);
-                  const logoSrc = proxyImageUrl(row.logoUrl, { size: HOME_STANDINGS_LOGO_PX });
+                  const logoSrc = imageUrl(row.logoUrl, { size: HOME_STANDINGS_LOGO_PX });
                   const orgId = toOrgRosterId(row.teamName);
                   return (
                     <li key={row.rank} className="dash-standings-item-wrap">
@@ -616,8 +616,8 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
           {!featuredLoading && featuredLeaderboard?.rows?.length ? (
             <div className="featured-cards">
               {featuredLeaderboard.rows.slice(0, 6).map((row, index) => {
-                const imgSrc = proxyImageUrl(row.photoUrl, { size: HOME_FEATURED_PHOTO_PX })
-                  ?? proxyImageUrl(DEFAULT_PLAYER_PHOTO)!;
+                const imgSrc = imageUrl(row.photoUrl, { size: HOME_FEATURED_PHOTO_PX })
+                  ?? DEFAULT_PLAYER_PHOTO;
                 return (
                   <Link
                     key={row.id}
@@ -633,7 +633,7 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                         decoding="async"
                         fetchPriority={index < 2 ? "high" : "auto"}
                         onLoad={(e) => e.currentTarget.classList.add("is-loaded")}
-                        onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_PLAYER_PHOTO)!; }}
+                        onError={(e) => { e.currentTarget.src = DEFAULT_PLAYER_PHOTO; }}
                       />
                     </div>
                     <div className="featured-card-info">
@@ -673,8 +673,8 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                 {!playerSearchLoading && playerSearchError && <p className="dash-empty">{playerSearchError}</p>}
                 {!playerSearchLoading && playerResults.length > 0 &&
                   playerResults.slice(0, 6).map((player) => {
-                    const imgSrc = proxyImageUrl(player.meta?.photoUrl, { size: HOME_PLAYER_SEARCH_AVATAR_PX })
-                      ?? proxyImageUrl(DEFAULT_PLAYER_PHOTO)!;
+                    const imgSrc = imageUrl(player.meta?.photoUrl, { size: HOME_PLAYER_SEARCH_AVATAR_PX })
+                      ?? DEFAULT_PLAYER_PHOTO;
                     return (
                       <Link
                         key={player.id}
@@ -688,7 +688,7 @@ export default function HomePage({ latestSeason, featuredOptions }: HomePageProp
                             alt=""
                             loading="lazy"
                             decoding="async"
-                            onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_PLAYER_PHOTO)!; }}
+                            onError={(e) => { e.currentTarget.src = DEFAULT_PLAYER_PHOTO; }}
                           />
                         </div>
                         <div className="dash-player-card-info">

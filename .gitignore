@@ -13,3 +13,6 @@ plans/
 codebook.toml
 .vercel
 .env*
+
+# Built from the database by scripts/build-static-data.ts
+web/public/data/

@@ -4,7 +4,7 @@ import type { SearchResult, StatCategory, StatOption } from "../types/api";
 import { api } from "../api";
 import type { Filters } from "../types/ui";
 import { useMeta } from "../hooks/useMeta";
-import { proxyImageUrl, DEFAULT_PLAYER_PHOTO, DEFAULT_TEAM_LOGO } from "../utils/normalize";
+import { imageUrl, DEFAULT_PLAYER_PHOTO, DEFAULT_TEAM_LOGO } from "../utils/normalize";
 import ComparePanel from "../components/ComparePanel";
 import StatPicker from "../components/StatPicker";
 import TeamNameWithLogo from "../components/TeamNameWithLogo";
@@ -207,9 +207,7 @@ export default function ComparePage() {
                 filteredResults.slice(0, 6).map((item) => {
                   const already = compareSelection.some((s) => s.id === item.id);
                   const atMax = compareSelection.length >= MAX_COMPARE_SELECTION;
-                  const image = proxyImageUrl(item.meta?.photoUrl) ?? proxyImageUrl(
-                    item.type === "roster" ? DEFAULT_TEAM_LOGO : DEFAULT_PLAYER_PHOTO
-                  )!;
+                  const image = imageUrl(item.meta?.photoUrl) ?? (item.type === "roster" ? DEFAULT_TEAM_LOGO : DEFAULT_PLAYER_PHOTO);
                   const subtitle = item.type === "player"
                     ? item.meta?.realName ?? ""
                     : item.meta?.starters?.join(" / ") ?? "";
@@ -220,7 +218,7 @@ export default function ComparePage() {
                       onClick={() => !already && !atMax && handleAddResult(item)}
                     >
                       <div className={`dash-search-avatar${item.type === "roster" ? " dash-search-avatar--logo" : ""}`}>
-                        <img src={image} alt="" onError={(e) => { e.currentTarget.src = proxyImageUrl(item.type === "roster" ? DEFAULT_TEAM_LOGO : DEFAULT_PLAYER_PHOTO)!; }} />
+                        <img src={image} alt="" onError={(e) => { e.currentTarget.src = (item.type === "roster" ? DEFAULT_TEAM_LOGO : DEFAULT_PLAYER_PHOTO); }} />
                       </div>
                       <div className="dash-search-item-info">
                         <strong>{item.label}</strong>

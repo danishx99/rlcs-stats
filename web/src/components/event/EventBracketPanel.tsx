@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import type { EventBracket, EventDetail, EventTeam } from "../../types/api";
 import { placementLabel } from "../../utils/format";
-import { proxyImageUrl } from "../../utils/normalize";
+import { imageUrl } from "../../utils/normalize";
 import PlayerNameWithPhoto from "../PlayerNameWithPhoto";
 import TeamNameWithLogo from "../TeamNameWithLogo";
 
@@ -105,7 +105,7 @@ export default function EventBracketPanel({
             </a>
           )}
         </div>
-        {bracket && proxyImageUrl(bracket.imageUrl, { size: 1024 }) ? (
+        {bracket && imageUrl(bracket.imageUrl, { size: 1024 }) ? (
           <a
             className="event-bracket-image-link"
             href={bracket.imageUrl}
@@ -114,7 +114,7 @@ export default function EventBracketPanel({
           >
             <img
               className="event-bracket-image"
-              src={proxyImageUrl(bracket.imageUrl, { size: 1024 })!}
+              src={imageUrl(bracket.imageUrl, { size: 1024 })!}
               alt={`${event.name} bracket`}
               loading="lazy"
             />

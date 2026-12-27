@@ -4,7 +4,6 @@ A full-stack statistics platform for the South African (SSA) region of the Rocke
 
 Built end-to-end as a portfolio project — data pipeline, API, and UI.
 
-> **Live demo:** <https://rlesport.gg/>
 
 ## Tech stack
 
@@ -12,7 +11,7 @@ Built end-to-end as a portfolio project — data pipeline, API, and UI.
 - **Database:** PostgreSQL 16 (Docker)
 - **API:** Hono on Bun with SQL templates
 - **Web:** React 18 + Vite + React Router
-- **Infra:** Docker Compose for local dev; example workflow for VPS + Railway deployment
+- **Infra:** Docker Compose for local dev; deployed on Vercel + Neon
 
 ## Architecture
 
@@ -74,7 +73,7 @@ web/        React frontend (pages, components, hooks)
 data/       Sample CSV inputs (matches, players, rosters, etc.)
 docs/       Architecture, deployment, ADRs, page-level docs
 sql/        Ad-hoc analytics and migration SQL
-scripts/    Deploy and data-integrity helpers
+scripts/    Static data, image and data-integrity helpers
 tests/      Unit + integration tests
 ```
 
@@ -85,13 +84,12 @@ tests/      Unit + integration tests
 - **Roster profiles** with team performance broken down by season
 - **Leaderboards** for any stat with minimum-games filter and per-game variants
 - **Head-to-head comparison** of multiple players or teams with shared match history
-- **Image proxy** that resizes upstream player/team photos, encodes WebP, and caches to disk
+- **Prepared responses** for default pages and search, so they do not wait for the database
 
 ## Documentation
 
 - [`docs/data-pipeline.md`](docs/data-pipeline.md) — loader internals and schema evolution
 - [`docs/series-grouping.md`](docs/series-grouping.md) — how series IDs are materialized
-- [`docs/image-proxy.md`](docs/image-proxy.md) — image proxy design
 - [`docs/rating.md`](docs/rating.md) — player rating model
 - [`docs/deploy.md`](docs/deploy.md) — production deployment notes
 - [`docs/adr/`](docs/adr/) — architecture decisions

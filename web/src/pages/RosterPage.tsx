@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { RosterProfile } from "../types/api";
-import { proxyImageUrl, normalizeSocialLink, DEFAULT_TEAM_LOGO } from "../utils/normalize";
+import { imageUrl, normalizeSocialLink, DEFAULT_TEAM_LOGO } from "../utils/normalize";
 import { formatRosterStarters } from "../utils/roster";
 import { buildEventPath } from "../utils/event-routing";
 import TeamNameWithLogo from "../components/TeamNameWithLogo";
@@ -137,10 +137,10 @@ export default function RosterPage() {
             <div className="roster-profile-media-column">
               <div className="profile-media">
                 <img
-                  src={proxyImageUrl(rosterProfile.logoUrl) ?? proxyImageUrl(DEFAULT_TEAM_LOGO)!}
+                  src={imageUrl(rosterProfile.logoUrl) ?? DEFAULT_TEAM_LOGO}
                   alt={rosterProfile.name ?? "Team"}
                   loading="lazy"
-                  onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_TEAM_LOGO)!; }}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_TEAM_LOGO; }}
                 />
               </div>
               <div className="profile-links roster-profile-links">

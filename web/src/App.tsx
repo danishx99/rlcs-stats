@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Route, Routes } from "react-router-dom";
+import { wakeDatabase } from "./api";
 import { useMeta } from "./hooks/useMeta";
 import HomePage from "./pages/HomePage";
 import ComparePage from "./pages/ComparePage";
@@ -11,6 +13,8 @@ import FeedbackPage from "./pages/FeedbackPage";
 import FeedbackWidget from "./components/FeedbackWidget";
 
 export default function App() {
+  useEffect(wakeDatabase, []);
+
   const { meta: baseMeta } = useMeta({
     mode: "3s",
     scope: "regional",
@@ -47,7 +51,8 @@ export default function App() {
           <Route path="/stats/:statKey" element={<StatPage />} />
           <Route path="/events/:eventId" element={<EventPage />} />
           <Route path="/series" element={<SeriesPage />} />
-          <Route path="/feedback" element={<FeedbackPage />} />
+          {/* Local only: the public API cannot list feedback. */}
+          {import.meta.env.DEV && <Route path="/feedback" element={<FeedbackPage />} />}
         </Routes>
       </div>
       <FeedbackWidget />
