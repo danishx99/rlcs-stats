@@ -14,53 +14,25 @@ team_profiles_norm AS (
     AND TRIM(tp."Team Name") <> ''
   GROUP BY UPPER(TRIM(tp."Team Name"))
 ),
-base AS (
-  SELECT
-    s.*,
-    TRIM(s."Team") AS team_label,
-    UPPER(TRIM(s."Team")) AS team_norm,
-    NULLIF(TRIM(s."Unique ID"), '') AS player_key
-  FROM stats s
-  {{where}}
-),
-series_meta AS (
-  SELECT
-    b.series_id,
-    b.team_norm
-  FROM base b
-  WHERE b.series_id IS NOT NULL
-    AND b.team_norm IS NOT NULL
-  GROUP BY b.series_id, b.team_norm
-),
-grouped_series AS (
-  SELECT
-    sr.series_id,
-    UPPER(TRIM(sr.team)) AS team_norm,
-    sr.roster_id,
-    CASE
-      WHEN tpn.org_name IS NOT NULL THEN 'org:' || tpn.team_norm
-      ELSE 'roster:' || sr.roster_id
-    END AS team_group_id
+-- Find the requested team's series first, so stats is read by index for only those series.
+requested_series AS (
+  SELECT sr.series_id, sr.team
   FROM series_roster sr
-  JOIN series_meta sm
-    ON sm.series_id = sr.series_id
-   AND sm.team_norm = UPPER(TRIM(sr.team))
   LEFT JOIN team_profiles_norm tpn
     ON tpn.team_norm = UPPER(TRIM(sr.team))
-),
-group_scope AS (
-  SELECT gs.*
-  FROM grouped_series gs
-  JOIN params p ON p.team_group_id = gs.team_group_id
+  JOIN params p
+    ON p.team_group_id = CASE
+      WHEN tpn.org_name IS NOT NULL THEN 'org:' || tpn.team_norm
+      ELSE 'roster:' || sr.roster_id
+    END
 ),
 team_scope AS (
-  SELECT
-    b.*,
-    gs.roster_id
-  FROM base b
-  JOIN group_scope gs
-    ON gs.series_id = b.series_id
-   AND gs.team_norm = b.team_norm
+  SELECT s.*
+  FROM requested_series rs
+  JOIN stats s
+    ON s.series_id = rs.series_id
+   AND s."Team" = rs.team
+  {{where}}
 )
 SELECT
   team_scope."Season" AS season,

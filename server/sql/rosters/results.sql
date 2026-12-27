@@ -22,27 +22,40 @@ team_profiles_norm AS (
     AND TRIM(tp."Team Name") <> ''
   GROUP BY UPPER(TRIM(tp."Team Name"))
 ),
+-- Find the requested team's series first, so stats is read by index for only those series.
+requested_series AS (
+  SELECT sr.series_id, sr.team
+  FROM series_roster sr
+  LEFT JOIN team_profiles_norm tpn
+    ON tpn.team_norm = UPPER(TRIM(sr.team))
+  JOIN params p
+    ON p.team_group_id = CASE
+      WHEN tpn.org_name IS NOT NULL THEN 'org:' || tpn.team_norm
+      ELSE 'roster:' || sr.roster_id
+    END
+),
 series_meta AS (
   SELECT
     s.series_id,
-    UPPER(TRIM(s."Team")) AS team_norm,
-    MIN(TRIM(s."Team")) AS team_label,
+    s."Team" AS team_norm,
+    MIN(s."Team") AS team_label,
     MAX(s."Date") AS match_date,
-    MAX(NULLIF(TRIM(s."Season"), '')) AS season,
-    MAX(NULLIF(TRIM(s."Split"), '')) AS split,
-    MAX(NULLIF(TRIM(s."Event"), '')) AS event,
-    MAX(NULLIF(TRIM(s."Stage"), '')) AS stage,
-    MIN(NULLIF(TRIM(s."Round"), '')) AS round,
-    MAX(NULLIF(TRIM(s."mode"), '')) AS mode,
-    MAX(NULLIF(TRIM(s."scope"), '')) AS scope,
-    MAX(NULLIF(TRIM(s."tier"), '')) AS tier,
+    MAX(NULLIF(s."Season", '')) AS season,
+    MAX(NULLIF(s."Split", '')) AS split,
+    MAX(NULLIF(s."Event", '')) AS event,
+    MAX(NULLIF(s."Stage", '')) AS stage,
+    MIN(NULLIF(s."Round", '')) AS round,
+    MAX(NULLIF(s."mode", '')) AS mode,
+    MAX(NULLIF(s."scope", '')) AS scope,
+    MAX(NULLIF(s."tier", '')) AS tier,
     MAX(COALESCE(s."Best of ", 0)) AS best_of
-  FROM stats s
-  WHERE s.series_id IS NOT NULL
-    AND s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+  FROM requested_series rs
+  JOIN stats s
+    ON s.series_id = rs.series_id
+   AND s."Team" = rs.team
+  WHERE true
     {{where}}
-  GROUP BY s.series_id, UPPER(TRIM(s."Team"))
+  GROUP BY s.series_id, s."Team"
 ),
 grouped_series AS (
   SELECT
@@ -186,7 +199,7 @@ scope_stats AS (
   FROM stats s
   JOIN group_scope gs
     ON gs.series_id = s.series_id
-   AND gs.team_norm = UPPER(TRIM(s."Team"))
+   AND gs.team_norm = s."Team"
   JOIN roster_merge_map rm
     ON rm.season = gs.season
    AND rm.roster_id = gs.roster_id
@@ -307,7 +320,7 @@ player_handles AS (
     FROM roster_starter_map
   ) pid
   LEFT JOIN players p ON p."Unique ID" = pid.player_key
-  LEFT JOIN stats s ON NULLIF(TRIM(s."Unique ID"), '') = pid.player_key
+  LEFT JOIN stats s ON NULLIF(s."Unique ID", '') = pid.player_key
   GROUP BY pid.player_key
 ),
 iteration_starters AS (

@@ -82,11 +82,11 @@ export async function handleRosterSeason(c: Context, rosterId: string) {
   const mode = normalizeMode(c.req.query("mode") ?? null);
   const rosterIndex = values.length + 1;
 
-  const gameCount = `COUNT(DISTINCT (roster_scope.series_id, roster_scope."Game"))`;
-  const goalsExpr = metricExpression(resolveStatOption("goals"), mode, "roster_scope", gameCount);
-  const assistsExpr = metricExpression(resolveStatOption("assists"), mode, "roster_scope", gameCount);
-  const savesExpr = metricExpression(resolveStatOption("saves"), mode, "roster_scope", gameCount);
-  const demosExpr = metricExpression(resolveStatOption("demos"), mode, "roster_scope", gameCount);
+  const gameCount = `COUNT(DISTINCT (team_scope.series_id, team_scope."Game"))`;
+  const goalsExpr = metricExpression(resolveStatOption("goals"), mode, "team_scope", gameCount);
+  const assistsExpr = metricExpression(resolveStatOption("assists"), mode, "team_scope", gameCount);
+  const savesExpr = metricExpression(resolveStatOption("saves"), mode, "team_scope", gameCount);
+  const demosExpr = metricExpression(resolveStatOption("demos"), mode, "team_scope", gameCount);
 
   try {
     const result = await pool.query(

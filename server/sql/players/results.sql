@@ -8,7 +8,31 @@ WITH available_seasons AS (
   ORDER BY season DESC
 ),
 stats_base AS (
-  SELECT s.*
+  -- Only the columns used below: these CTEs are materialized, and s.* would copy ~280 columns per row.
+  -- event_key joins on one column: joining on season + split + event makes Postgres
+  -- multiply three guesses, expect 1 row, and pick a nested loop over ~30k rows.
+  SELECT
+    s.series_id,
+    s."Unique ID",
+    s."Player Name",
+    s."Season",
+    s."Split",
+    s."Event",
+    s."mode",
+    s."scope",
+    s."tier",
+    s."Stage",
+    s."Round",
+    s."Date",
+    s."Best of ",
+    s."Game Number",
+    s."Team",
+    s."Victory",
+    s."Season" || '|' || s."Split" || '|' || s."Event" AS event_key,
+    CASE
+      WHEN s."mode" = '1s' AND COALESCE(s."Unique ID", '') <> '' THEN s."Unique ID"
+      ELSE s."Team"
+    END AS participant_norm
   FROM stats s
   {{where}}
 ),
@@ -42,18 +66,16 @@ series_winners AS (
 opponent_summary AS (
   SELECT
     s.series_id,
-    TRIM(s."Team") AS opp_team,
+    s."Team" AS opp_team,
     COUNT(DISTINCT CASE WHEN s."Victory" THEN s."Game Number" END) AS opp_wins
   FROM stats_base s
   JOIN series_summary ss ON s.series_id = ss.series_id
-  WHERE TRIM(s."Team") <> ss.team
-  GROUP BY s.series_id, TRIM(s."Team")
+  WHERE s."Team" <> ss.team
+  GROUP BY s.series_id, s."Team"
 ),
 player_events AS (
   SELECT DISTINCT
-    TRIM(season) AS season,
-    TRIM(split) AS split,
-    TRIM(event) AS event
+    season || '|' || split || '|' || event AS event_key
   FROM series_summary
 ),
 player_event_participant AS (
@@ -65,27 +87,21 @@ player_event_participant AS (
     (ARRAY_AGG(team ORDER BY latest_date DESC NULLS LAST, team))[1] AS team
   FROM (
     SELECT
-      TRIM("Season") AS season,
-      TRIM("Split") AS split,
-      TRIM("Event") AS event,
-      CASE
-        WHEN LOWER(TRIM("mode")) = '1s' AND COALESCE(TRIM("Unique ID"), '') <> '' THEN UPPER(TRIM("Unique ID"))
-        ELSE UPPER(TRIM("Team"))
-      END AS participant_norm,
-      TRIM("Team") AS team,
+      "Season" AS season,
+      "Split" AS split,
+      "Event" AS event,
+      participant_norm,
+      "Team" AS team,
       MAX("Date") AS latest_date
     FROM player_stats
     WHERE "Team" IS NOT NULL
-      AND TRIM("Team") <> ''
+      AND "Team" <> ''
     GROUP BY
-      TRIM("Season"),
-      TRIM("Split"),
-      TRIM("Event"),
-      CASE
-        WHEN LOWER(TRIM("mode")) = '1s' AND COALESCE(TRIM("Unique ID"), '') <> '' THEN UPPER(TRIM("Unique ID"))
-        ELSE UPPER(TRIM("Team"))
-      END,
-      TRIM("Team")
+      "Season",
+      "Split",
+      "Event",
+      participant_norm,
+      "Team"
   ) t
   GROUP BY season, split, event
 ),
@@ -93,55 +109,49 @@ event_base_scope AS (
   SELECT s.*
   FROM stats_base s
   JOIN player_events pe
-    ON TRIM(s."Season") IS NOT DISTINCT FROM pe.season
-   AND TRIM(s."Split") IS NOT DISTINCT FROM pe.split
-   AND TRIM(s."Event") IS NOT DISTINCT FROM pe.event
+    ON pe.event_key = s.event_key
   WHERE s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+    AND s."Team" <> ''
 ),
 event_has_playoffs AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    BOOL_OR(LOWER(TRIM("Stage")) LIKE '%playoff%') AS has_playoffs
+    event_key,
+    "Season" AS season,
+    "Split" AS split,
+    "Event" AS event,
+    BOOL_OR(LOWER("Stage") LIKE '%playoff%') AS has_playoffs
   FROM event_base_scope
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event")
+  GROUP BY event_key, "Season", "Split", "Event"
 ),
 event_meta AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    MIN(LOWER(TRIM("mode"))) AS mode,
-    MIN(LOWER(TRIM("scope"))) AS scope,
-    MIN(LOWER(TRIM("tier"))) AS tier
+    "Season" AS season,
+    "Split" AS split,
+    "Event" AS event,
+    MIN("mode") AS mode,
+    MIN("scope") AS scope,
+    MIN("tier") AS tier
   FROM event_base_scope
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event")
+  GROUP BY "Season", "Split", "Event"
 ),
 event_scoped AS (
   SELECT ebs.*
   FROM event_base_scope ebs
   JOIN event_has_playoffs ehp
-    ON TRIM(ebs."Season") IS NOT DISTINCT FROM ehp.season
-   AND TRIM(ebs."Split") IS NOT DISTINCT FROM ehp.split
-   AND TRIM(ebs."Event") IS NOT DISTINCT FROM ehp.event
-  WHERE (ehp.has_playoffs AND LOWER(TRIM(ebs."Stage")) LIKE '%playoff%')
+    ON ehp.event_key = ebs.event_key
+  WHERE (ehp.has_playoffs AND LOWER(ebs."Stage") LIKE '%playoff%')
      OR (NOT ehp.has_playoffs)
 ),
 event_team_rounds AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    CASE
-      WHEN LOWER(TRIM("mode")) = '1s' AND COALESCE(TRIM("Unique ID"), '') <> '' THEN UPPER(TRIM("Unique ID"))
-      ELSE UPPER(TRIM("Team"))
-    END AS participant_norm,
-    MIN(TRIM("Team")) AS team,
-    UPPER(TRIM("Round")) AS rnd,
+    "Season" AS season,
+    "Split" AS split,
+    "Event" AS event,
+    participant_norm,
+    MIN("Team") AS team,
+    "Round" AS rnd,
     MAX("Date") AS round_date,
-    CASE UPPER(TRIM("Round"))
+    CASE "Round"
       WHEN 'GF'      THEN 100
       WHEN 'GF 1'    THEN 100
       WHEN 'GF1'     THEN 100
@@ -189,16 +199,13 @@ event_team_rounds AS (
     ) AS won_round
   FROM event_scoped
   WHERE "Round" IS NOT NULL
-    AND TRIM("Round") <> ''
+    AND "Round" <> ''
   GROUP BY
-    TRIM("Season"),
-    TRIM("Split"),
-    TRIM("Event"),
-    CASE
-      WHEN LOWER(TRIM("mode")) = '1s' AND COALESCE(TRIM("Unique ID"), '') <> '' THEN UPPER(TRIM("Unique ID"))
-      ELSE UPPER(TRIM("Team"))
-    END,
-    UPPER(TRIM("Round"))
+    "Season",
+    "Split",
+    "Event",
+    participant_norm,
+    "Round"
 ),
 event_team_latest AS (
   SELECT DISTINCT ON (season, split, event, participant_norm)
@@ -231,9 +238,9 @@ event_classified AS (
       AND NOT etl.won_deepest
       AND NOT EXISTS (
         SELECT 1 FROM event_upper_only_losses eul
-        WHERE eul.season IS NOT DISTINCT FROM etl.season
-          AND eul.split IS NOT DISTINCT FROM etl.split
-          AND eul.event IS NOT DISTINCT FROM etl.event
+        WHERE eul.season = etl.season
+          AND eul.split = etl.split
+          AND eul.event = etl.event
           AND eul.participant_norm = etl.participant_norm
       )
     ) AS is_eliminated
@@ -253,9 +260,9 @@ event_placement_basis AS (
             FROM event_classified
             WHERE is_eliminated
           ) e
-          WHERE e.season IS NOT DISTINCT FROM ec.season
-            AND e.split IS NOT DISTINCT FROM ec.split
-            AND e.event IS NOT DISTINCT FROM ec.event
+          WHERE e.season = ec.season
+            AND e.split = ec.split
+            AND e.event = ec.event
             AND e.round_depth > ec.round_depth
         ),
         ec.round_depth
@@ -310,9 +317,9 @@ event_team_placements AS (
     END AS placement_end
   FROM event_placement_basis epb
   LEFT JOIN event_elim_ranges eer
-    ON eer.season IS NOT DISTINCT FROM epb.season
-   AND eer.split IS NOT DISTINCT FROM epb.split
-   AND eer.event IS NOT DISTINCT FROM epb.event
+    ON eer.season = epb.season
+   AND eer.split = epb.split
+   AND eer.event = epb.event
    AND eer.round_depth = epb.effective_depth
 ),
 event_playoff_anchor AS (
@@ -326,21 +333,18 @@ event_playoff_anchor AS (
 ),
 event_non_playoff_game_results AS (
   SELECT
-    TRIM(ebs."Season") AS season,
-    TRIM(ebs."Split") AS split,
-    TRIM(ebs."Event") AS event,
-    CASE
-      WHEN LOWER(TRIM(ebs."mode")) = '1s' AND COALESCE(TRIM(ebs."Unique ID"), '') <> '' THEN UPPER(TRIM(ebs."Unique ID"))
-      ELSE UPPER(TRIM(ebs."Team"))
-    END AS participant_norm,
-    MIN(TRIM(ebs."Team")) AS team,
-    UPPER(TRIM(ebs."Round")) AS rnd,
+    ebs."Season" AS season,
+    ebs."Split" AS split,
+    ebs."Event" AS event,
+    ebs.participant_norm,
+    MIN(ebs."Team") AS team,
+    ebs."Round" AS rnd,
     ebs.series_id,
     ebs."Game Number" AS game_number,
     MAX(ebs."Date") AS match_date,
     MAX(ebs."Best of ") AS best_of,
     BOOL_OR(ebs."Victory") AS game_won,
-    CASE UPPER(TRIM(ebs."Round"))
+    CASE ebs."Round"
       WHEN 'GF'      THEN 100
       WHEN 'GF 1'    THEN 100
       WHEN 'GF1'     THEN 100
@@ -383,32 +387,22 @@ event_non_playoff_game_results AS (
     END AS depth
   FROM event_base_scope ebs
   JOIN event_has_playoffs ehp
-    ON TRIM(ebs."Season") IS NOT DISTINCT FROM ehp.season
-   AND TRIM(ebs."Split") IS NOT DISTINCT FROM ehp.split
-   AND TRIM(ebs."Event") IS NOT DISTINCT FROM ehp.event
+    ON ehp.event_key = ebs.event_key
    AND ehp.has_playoffs
   LEFT JOIN event_team_placements etp
-    ON etp.season IS NOT DISTINCT FROM TRIM(ebs."Season")
-   AND etp.split IS NOT DISTINCT FROM TRIM(ebs."Split")
-   AND etp.event IS NOT DISTINCT FROM TRIM(ebs."Event")
-   AND etp.participant_norm = CASE
-     WHEN LOWER(TRIM(ebs."mode")) = '1s' AND COALESCE(TRIM(ebs."Unique ID"), '') <> '' THEN UPPER(TRIM(ebs."Unique ID"))
-     ELSE UPPER(TRIM(ebs."Team"))
-   END
+    ON etp.season || '|' || etp.split || '|' || etp.event = ebs.event_key
+   AND etp.participant_norm = ebs.participant_norm
   WHERE ebs.series_id IS NOT NULL
     AND ebs."Round" IS NOT NULL
-    AND TRIM(ebs."Round") <> ''
+    AND ebs."Round" <> ''
     AND etp.participant_norm IS NULL
-    AND NOT (LOWER(TRIM(ebs."Stage")) LIKE '%playoff%')
+    AND NOT (LOWER(ebs."Stage") LIKE '%playoff%')
   GROUP BY
-    TRIM(ebs."Season"),
-    TRIM(ebs."Split"),
-    TRIM(ebs."Event"),
-    CASE
-      WHEN LOWER(TRIM(ebs."mode")) = '1s' AND COALESCE(TRIM(ebs."Unique ID"), '') <> '' THEN UPPER(TRIM(ebs."Unique ID"))
-      ELSE UPPER(TRIM(ebs."Team"))
-    END,
-    UPPER(TRIM(ebs."Round")),
+    ebs."Season",
+    ebs."Split",
+    ebs."Event",
+    ebs.participant_norm,
+    ebs."Round",
     ebs.series_id,
     ebs."Game Number"
 ),
@@ -489,9 +483,9 @@ event_non_playoff_ranges AS (
     ) + 1 AS placement_start
   FROM event_non_playoff_groups enpg
   LEFT JOIN event_playoff_anchor epa
-    ON epa.season IS NOT DISTINCT FROM enpg.season
-   AND epa.split IS NOT DISTINCT FROM enpg.split
-   AND epa.event IS NOT DISTINCT FROM enpg.event
+    ON epa.season = enpg.season
+   AND epa.split = enpg.split
+   AND epa.event = enpg.event
 ),
 event_non_playoff_placements AS (
   SELECT
@@ -504,9 +498,9 @@ event_non_playoff_placements AS (
     enpr.placement_start + enpr.team_count - 1 AS placement_end
   FROM event_non_playoff_elimination enpe
   JOIN event_non_playoff_ranges enpr
-    ON enpr.season IS NOT DISTINCT FROM enpe.season
-   AND enpr.split IS NOT DISTINCT FROM enpe.split
-   AND enpr.event IS NOT DISTINCT FROM enpe.event
+    ON enpr.season = enpe.season
+   AND enpr.split = enpe.split
+   AND enpr.event = enpe.event
    AND enpr.elimination_depth = enpe.elimination_depth
 ),
 event_all_placements AS (
@@ -536,18 +530,18 @@ event_lan_group_overrides AS (
     END AS placement_end
   FROM event_all_placements eap
   JOIN event_team_latest etl
-   ON etl.season IS NOT DISTINCT FROM eap.season
-   AND etl.split IS NOT DISTINCT FROM eap.split
-   AND etl.event IS NOT DISTINCT FROM eap.event
+   ON etl.season = eap.season
+   AND etl.split = eap.split
+   AND etl.event = eap.event
    AND etl.participant_norm = eap.participant_norm
   JOIN event_has_playoffs ehp
-    ON ehp.season IS NOT DISTINCT FROM eap.season
-   AND ehp.split IS NOT DISTINCT FROM eap.split
-   AND ehp.event IS NOT DISTINCT FROM eap.event
+    ON ehp.season = eap.season
+   AND ehp.split = eap.split
+   AND ehp.event = eap.event
   JOIN event_meta em
-    ON em.season IS NOT DISTINCT FROM eap.season
-   AND em.split IS NOT DISTINCT FROM eap.split
-   AND em.event IS NOT DISTINCT FROM eap.event
+    ON em.season = eap.season
+   AND em.split = eap.split
+   AND em.event = eap.event
   WHERE NOT ehp.has_playoffs
     AND em.mode = '3s'
     AND em.scope = 'international'
@@ -566,9 +560,9 @@ event_final_placements AS (
     COALESCE(elgo.placement_end, eap.placement_end) AS placement_end
   FROM event_all_placements eap
   LEFT JOIN event_lan_group_overrides elgo
-    ON elgo.season IS NOT DISTINCT FROM eap.season
-   AND elgo.split IS NOT DISTINCT FROM eap.split
-   AND elgo.event IS NOT DISTINCT FROM eap.event
+    ON elgo.season = eap.season
+   AND elgo.split = eap.split
+   AND elgo.event = eap.event
    AND elgo.participant_norm = eap.participant_norm
 ),
 event_placement AS (
@@ -588,9 +582,9 @@ event_placement AS (
     END AS placement
   FROM player_event_participant pep
   LEFT JOIN event_final_placements eap
-    ON eap.season IS NOT DISTINCT FROM pep.season
-   AND eap.split IS NOT DISTINCT FROM pep.split
-   AND eap.event IS NOT DISTINCT FROM pep.event
+    ON eap.season = pep.season
+   AND eap.split = pep.split
+   AND eap.event = pep.event
    AND eap.participant_norm = pep.participant_norm
 ),
 series_detail AS (
@@ -722,20 +716,20 @@ SELECT
   asj.available_seasons
 FROM event_placement ep
 LEFT JOIN series_by_event sbe
-  ON sbe.season IS NOT DISTINCT FROM ep.season
- AND sbe.split IS NOT DISTINCT FROM ep.split
- AND sbe.event IS NOT DISTINCT FROM ep.event
+  ON sbe.season = ep.season
+ AND sbe.split = ep.split
+ AND sbe.event = ep.event
 LEFT JOIN event_latest_dates ed
-  ON ep.season IS NOT DISTINCT FROM ed.season
-   AND ep.split IS NOT DISTINCT FROM ed.split
-   AND ep.event IS NOT DISTINCT FROM ed.event
+  ON ep.season = ed.season
+   AND ep.split = ed.split
+   AND ep.event = ed.event
 LEFT JOIN event_meta em
-  ON em.season IS NOT DISTINCT FROM ep.season
- AND em.split IS NOT DISTINCT FROM ep.split
- AND em.event IS NOT DISTINCT FROM ep.event
+  ON em.season = ep.season
+ AND em.split = ep.split
+ AND em.event = ep.event
 LEFT JOIN event_completion ec
-  ON ec.season IS NOT DISTINCT FROM ep.season
- AND ec.split IS NOT DISTINCT FROM ep.split
- AND ec.event IS NOT DISTINCT FROM ep.event
+  ON ec.season = ep.season
+ AND ec.split = ep.split
+ AND ec.event = ep.event
 CROSS JOIN available_seasons_json asj
 ORDER BY ed.latest_date DESC NULLS LAST;

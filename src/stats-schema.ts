@@ -284,7 +284,7 @@ CREATE TABLE IF NOT EXISTS stats (
   "Boost Gained from Big Boosts_Defense Zone" DOUBLE PRECISION,
   "Boost Gained from Big Boosts_Neutral Zone" DOUBLE PRECISION,
   "Boost Gained from Big Boosts_Offense Zone" DOUBLE PRECISION,
-  "series_id" TEXT
+  "series_id" TEXT COLLATE "C"
 );
 `;
 

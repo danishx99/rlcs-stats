@@ -168,8 +168,10 @@ const DENORM_COLUMNS = new Set(
   DENORM_BASE_STATS.flatMap((stat) => ZONE_SUFFIXES.map((zone) => stat + zone))
 );
 
-const STATS_TRIM_COLUMNS = new Set(["Split", "Event", "Stage", "Round"]);
-const STATS_UPPERCASE_COLUMNS = new Set(["Team"]);
+// The API's SQL compares these columns directly, without TRIM/UPPER, so that Postgres can use
+// its column statistics. Keep them normalized here.
+const STATS_TRIM_COLUMNS = new Set(["Season", "Split", "Event", "Stage"]);
+const STATS_UPPERCASE_COLUMNS = new Set(["Team", "Round", "Unique ID"]);
 
 // Union of every value type the loader may produce for a single column. Used
 // across coerceValue, batch arrays, and the row-hash normalizer so that the pg

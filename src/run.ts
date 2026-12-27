@@ -491,7 +491,7 @@ async function ensureSchema(client: Client, datasets: DatasetResolved[]): Promis
     }
     await client.query(createRowHashIndexSql(dataset.tableName));
     if (dataset.tableName === "stats") {
-      await client.query(`ALTER TABLE stats ADD COLUMN IF NOT EXISTS series_id TEXT`);
+      await client.query(`ALTER TABLE stats ADD COLUMN IF NOT EXISTS series_id TEXT COLLATE "C"`);
       await client.query(`CREATE INDEX IF NOT EXISTS idx_stats_series_id ON stats (series_id)`);
       await client.query(`
         CREATE INDEX IF NOT EXISTS idx_stats_pending_series_match
@@ -509,7 +509,7 @@ async function ensureSchema(client: Client, datasets: DatasetResolved[]): Promis
       `);
       await client.query(`
         CREATE TABLE IF NOT EXISTS series_roster (
-          series_id TEXT NOT NULL,
+          series_id TEXT COLLATE "C" NOT NULL,
           team TEXT NOT NULL,
           roster_id TEXT NOT NULL,
           starters TEXT[] NOT NULL

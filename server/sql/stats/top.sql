@@ -1,11 +1,12 @@
-WITH base AS (
+-- NOT MATERIALIZED: this CTE is read twice, and materializing s.* would copy ~280 columns per row.
+WITH base AS NOT MATERIALIZED (
   SELECT
     s.*,
     {{playerKeyExpr}} AS player_key
   FROM stats s
   {{where}}
 ),
-player_scope AS (
+player_scope AS NOT MATERIALIZED (
   SELECT *
   FROM base
 )
@@ -27,5 +28,5 @@ FROM player_scope
 LEFT JOIN players p ON p."Unique ID" = player_scope.player_key
 GROUP BY player_scope.player_key
 {{havingClause}}
-ORDER BY value {{sortDir}} NULLS LAST
+ORDER BY value {{sortDir}} NULLS LAST, id
 LIMIT {{limitParam}};
