@@ -390,6 +390,24 @@ export type EventDetail = {
   status: "completed" | "in_progress";
 };
 
+export type EventSummary = {
+  id: string;
+  name: string;
+  season: string;
+  split: string;
+  mode: string;
+  scope: string;
+  tier: string;
+  minDate: string;
+  maxDate: string;
+  winner: string | null;
+  runnerUp: string | null;
+};
+
+export type EventsListResponse = {
+  events: EventSummary[];
+};
+
 export type EventTeam = {
   team: string;
   uniqueId?: string | null;

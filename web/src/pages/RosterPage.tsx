@@ -8,7 +8,6 @@ import TeamNameWithLogo from "../components/TeamNameWithLogo";
 import SocialIconLink from "../components/SocialIconLink";
 import PanelState from "../components/ui/PanelState";
 import SkeletonBlock from "../components/ui/SkeletonBlock";
-import PageBackActions from "../components/PageBackActions";
 import { formatPlacement } from "../utils/format";
 import { useRosterProfile } from "../hooks/useRosterProfile";
 import { useRosterResults } from "../hooks/useRosterResults";
@@ -44,9 +43,7 @@ export default function RosterPage() {
 
   if (rosterProfileLoading) {
     return (
-      <div className="page page-no-nav roster-page" aria-busy="true">
-        <PageBackActions />
-        <h1 className="page-heading">Team Profile</h1>
+      <div className="page roster-page" aria-busy="true">
         <div className="roster-top-grid">
           <div className="panel roster-profile-card roster-profile-card--compact">
             <div className="profile-header">
@@ -97,8 +94,7 @@ export default function RosterPage() {
 
   if (!rosterProfile) {
     return (
-      <div className="page page-no-nav">
-        <PageBackActions />
+      <div className="page">
         <div className="empty-state">{rosterProfileError ?? "Team not found."}</div>
       </div>
     );
@@ -115,11 +111,8 @@ export default function RosterPage() {
   const multipleIterations = iterations.length > 1;
 
   return (
-    <div className="page page-no-nav roster-page">
-      <PageBackActions />
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14 }}>
-        <h1 className="page-heading" style={{ margin: 0 }}>Team Profile</h1>
+    <div className="page roster-page">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 12, marginBottom: 14 }}>
         {seasonOptions.length > 0 && (
           <div className="profile-filter-row">
             <select value={selectedSeason} onChange={(e) => setSelectedSeason(e.target.value)}>

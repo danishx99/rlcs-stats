@@ -12,10 +12,52 @@ const statsTopSql = loadSql("../../sql/stats/top.sql", import.meta.url);
 const bracketSql = loadSql("../../sql/events/bracket.sql", import.meta.url);
 const phasesSql = loadSql("../../sql/events/phases.sql", import.meta.url);
 const daysSql = loadSql("../../sql/events/days.sql", import.meta.url);
+const searchEventsSql = loadSql("../../sql/search/events.sql", import.meta.url);
+const seriesListSql = loadSql("../../sql/series/list.sql", import.meta.url);
 
 const LEADERBOARD_METRICS = ["rating", "goals", "demos", "saves", "assists"];
 const DEFAULT_TEAMS_LIMIT = 8;
 const MAX_TEAMS_LIMIT = 256;
+
+/** Every event, newest first. Winner and runner-up are null when the data has no grand final. */
+export async function handleEventsList(c: Context) {
+  try {
+    const [events, finals] = await Promise.all([
+      pool.query(formatSql(searchEventsSql, { where: "", likeParam: "$1", limitParam: "$2" }), ["%", 1000]),
+      pool.query(formatSql(seriesListSql, { where: `AND s."Round" LIKE 'GF%'`, seriesWhere: "" }))
+    ]);
+
+    // A bracket reset has two finals, "GF 1" and "GF 2". The last one decides the event.
+    const decider = new Map<string, (typeof finals.rows)[number]>();
+    for (const final of finals.rows) {
+      const current = decider.get(final.event_id);
+      if (!current || final.round > current.round) decider.set(final.event_id, final);
+    }
+
+    return jsonCached(c, {
+      events: events.rows.map((row) => {
+        const final = decider.get(row.event_id);
+        const teamAWon = Number(final?.team_a_wins) > Number(final?.team_b_wins);
+        return {
+          id: row.event_id,
+          name: row.label,
+          season: row.season,
+          split: row.split,
+          mode: row.mode,
+          scope: row.scope,
+          tier: row.tier,
+          minDate: row.min_date,
+          maxDate: row.max_date,
+          winner: final ? (teamAWon ? final.team_a : final.team_b) : null,
+          runnerUp: final ? (teamAWon ? final.team_b : final.team_a) : null
+        };
+      })
+    });
+  } catch (error) {
+    console.error(error);
+    return errorJson(c, 500, "Failed to load events");
+  }
+}
 
 export async function handleEventDetail(c: Context, eventId: string) {
   const params = new URLSearchParams(c.req.query());

@@ -113,14 +113,14 @@ export default function FeedbackWidget() {
     <>
       <button
         type="button"
-        className="feedback-fab"
+        className="text-button"
         onClick={() => {
           setOpen(true);
           setStatus("idle");
           setErrorMessage("");
         }}
       >
-        Feedback
+        Send feedback
       </button>
 
       {open && (

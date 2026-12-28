@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import type { SearchResult, StatCategory, StatOption } from "../types/api";
 import { api } from "../api";
 import type { Filters } from "../types/ui";
@@ -27,7 +26,6 @@ const DEFAULT_FILTERS: Filters = {
 };
 
 export default function ComparePage() {
-  const navigate = useNavigate();
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [compareMode, setCompareMode] = useState<"players" | "rosters">("players");
   const [compareSelection, setCompareSelection] = useState<SearchResult[]>([]);
@@ -165,24 +163,20 @@ export default function ComparePage() {
   };
 
   return (
-    <div className="page page-no-nav">
-      <button className="ghost back-button" onClick={() => navigate("/")}>
-        ← Back to Dashboard
-      </button>
-
-      <h1 className="page-heading">Head-to-Head</h1>
+    <div className="page">
+      <h1 className="page-heading">Head to head</h1>
 
       <div className="panel compare-setup-card">
         <div className="compare-setup-header">
-          <p className="panel-label">Compare</p>
+          <h2>Players or teams</h2>
         </div>
 
         <div className="compare-search-area">
           <div className="compare-search-label">
             {lockedType === "player" ? "Add Players" : lockedType === "roster" ? "Add Teams" : "Add Players or Teams"}
           </div>
-          <div className="dash-search-bar compare-search-bar">
-            <svg className="dash-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+          <div className="compare-search-bar">
+            <svg className="compare-search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="8.5" cy="8.5" r="5.5" />
               <path d="M13 13l4 4" />
             </svg>
@@ -194,14 +188,14 @@ export default function ComparePage() {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
             {searchQuery && (
-              <button className="dash-search-clear" onClick={() => setSearchQuery("")}>
+              <button className="compare-search-clear" onClick={() => setSearchQuery("")}>
                 &times;
               </button>
             )}
           </div>
           {searchQuery.trim() && (
             <div className="compare-search-results">
-              {searchLoading && <p className="dash-empty">Searching...</p>}
+              {searchLoading && <p className="empty">Searching...</p>}
               {!searchLoading && searchError && <PanelState state="error" message={searchError} />}
               {!searchLoading && filteredResults.length > 0 &&
                 filteredResults.slice(0, 6).map((item) => {
@@ -214,23 +208,23 @@ export default function ComparePage() {
                   return (
                     <div
                       key={item.id}
-                      className={`dash-search-item compare-search-item${already || atMax ? " compare-search-item--added" : ""}`}
+                      className={`compare-search-item${already || atMax ? " compare-search-item--added" : ""}`}
                       onClick={() => !already && !atMax && handleAddResult(item)}
                     >
-                      <div className={`dash-search-avatar${item.type === "roster" ? " dash-search-avatar--logo" : ""}`}>
+                      <div className={`compare-search-avatar${item.type === "roster" ? " compare-search-avatar--logo" : ""}`}>
                         <img src={image} alt="" onError={(e) => { e.currentTarget.src = (item.type === "roster" ? DEFAULT_TEAM_LOGO : DEFAULT_PLAYER_PHOTO); }} />
                       </div>
-                      <div className="dash-search-item-info">
+                      <div className="compare-search-item-info">
                         <strong>{item.label}</strong>
                         {subtitle && <span>{subtitle}</span>}
                       </div>
-                      <span className="dash-search-type">{item.type === "player" ? "Player" : "Team"}</span>
+                      <span className="compare-search-type">{item.type === "player" ? "Player" : "Team"}</span>
                       {already && <span className="compare-search-added">Added</span>}
                     </div>
                   );
                 })}
               {!searchLoading && !searchError && filteredResults.length === 0 && (
-                <p className="dash-empty">
+                <p className="empty">
                   {lockedType === "player" ? "No players found." : lockedType === "roster" ? "No teams found." : "No players or teams found."}
                 </p>
               )}
@@ -283,12 +277,9 @@ export default function ComparePage() {
         </div>
       </div>
 
-      <div className="section-divider" />
-
       <div className="panel compare-metrics-card">
         <div className="panel-header">
           <div>
-            <p className="panel-label">Metrics</p>
             <h2>Stats to Compare</h2>
           </div>
           <StatPicker
@@ -332,12 +323,9 @@ export default function ComparePage() {
         )}
       </div>
 
-      <div className="section-divider" />
-
       <div className="panel compare-results-card">
         <div className="panel-header">
           <div>
-            <p className="panel-label">Stats View</p>
             <h2>{compareSelection.length < 2 ? (compareMode === "rosters" ? "Team Statistics" : "Player Statistics") : "Head-to-Head Comparison"}</h2>
           </div>
           <div className="profile-filter-row">

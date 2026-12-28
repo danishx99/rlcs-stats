@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { SeriesDetail, SeriesListRow } from "../types/api";
 import { formatDate } from "../utils/date";
 import { buildEventPath } from "../utils/event-routing";
@@ -40,7 +40,6 @@ function seriesContext(row: SeriesListRow | SeriesDetail | null) {
 }
 
 export default function SeriesPage() {
-  const navigate = useNavigate();
   const [filters, setFilters] = useState<SeriesFilters>(DEFAULT_SERIES_FILTERS);
   const [selectedSeriesId, setSelectedSeriesId] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -107,14 +106,12 @@ export default function SeriesPage() {
   const context = seriesContext(selectedSeries);
 
   return (
-    <div className="page page-no-nav series-page">
-      <button className="ghost back-button" onClick={() => navigate("/")}>← Back to Dashboard</button>
-
+    <div className="page series-page">
       <h1 className="page-heading">Series</h1>
 
       <div className="panel series-filters-card">
         <div className="panel-header">
-          <p className="panel-label">Explore</p>
+          <h2>Filters</h2>
           <div className="section-note">{seriesRows.length} series</div>
         </div>
 
@@ -321,13 +318,10 @@ export default function SeriesPage() {
         </div>
       </div>
 
-      <div className="section-divider" />
-
       <div className="panel">
         <div className="panel-header">
           <div>
-            <p className="panel-label">Browse</p>
-            <h2>All Filtered Series</h2>
+            <h2>Results</h2>
           </div>
           <div className="section-note">Click a row for game-by-game results</div>
         </div>
@@ -436,7 +430,6 @@ export default function SeriesPage() {
           <div className="series-modal-card" onClick={(event) => event.stopPropagation()}>
             <div className="panel-header">
               <div>
-                <p className="panel-label">Series Detail</p>
                 <h3>
                   <TeamNameWithLogo team={selectedSeries?.teamA ?? "Team A"} /> vs{" "}
                   <TeamNameWithLogo team={selectedSeries?.teamB ?? "Team B"} />

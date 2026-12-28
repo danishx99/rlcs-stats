@@ -79,6 +79,7 @@ async function saveEvents(index: SearchIndex) {
       tier: meta?.tier ?? undefined
     };
     await save(`/api/events/${id}`, { teamsLimit: 256 });
+    await save("/api/series", { ...filters, event: label });
     await save("/api/meta", filters);
     // The event page asks once more before it fills in the season and split.
     await save("/api/meta", { ...filters, season: undefined, split: undefined });
@@ -94,10 +95,11 @@ async function saveHomeAndStats() {
   const meta = await save<MetaResponse>("/api/meta", TRACK);
   for (const gameMode of ["1s", "2s", "3s"]) await save("/api/meta", { gameMode });
   await save("/api/insights", { ...TRACK, limit: 6 });
+  await save("/api/events");
   await forEach(meta.seasons, async (season) => {
     await save("/api/standings", { season });
     for (const metric of ["rating", "goals", "saves", "demos", "shots", "assists"]) {
-      await save("/api/stats/top", { ...TRACK, season, metric, type: "player", mode: "avg", limit: 6 });
+      await save("/api/stats/top", { ...TRACK, season, metric, type: "player", mode: "avg", minGames: 25, limit: 6 });
     }
   });
   const { categories } = await save<MetaColumnsResponse>("/api/meta/columns");

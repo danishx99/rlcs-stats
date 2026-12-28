@@ -15,7 +15,6 @@ import { normalizeSocialLink, imageUrl, DEFAULT_PLAYER_PHOTO } from "../utils/no
 import { resolveTeamRosterId } from "../utils/team-routing";
 import PanelState from "../components/ui/PanelState";
 import SkeletonBlock from "../components/ui/SkeletonBlock";
-import PageBackActions from "../components/PageBackActions";
 import { usePlayerProfile } from "../hooks/usePlayerProfile";
 import { usePlayerSeason } from "../hooks/usePlayerSeason";
 import { usePlayerResults } from "../hooks/usePlayerResults";
@@ -145,9 +144,7 @@ export default function PlayerPage() {
 
   if (playerProfileLoading) {
     return (
-      <div className="page page-no-nav player-page" aria-busy="true">
-        <PageBackActions />
-        <h1 className="page-heading">Player Profile</h1>
+      <div className="page player-page" aria-busy="true">
         <div className="player-top-grid">
           <section className="panel player-overview-card">
             <div className="player-overview-head">
@@ -205,8 +202,7 @@ export default function PlayerPage() {
 
   if (playerProfileError || !playerProfile) {
     return (
-      <div className="page page-no-nav">
-        <PageBackActions />
+      <div className="page">
         <div className="empty-state">{playerProfileError || "Player not found."}</div>
       </div>
     );
@@ -234,11 +230,7 @@ export default function PlayerPage() {
   };
 
   return (
-    <div className="page page-no-nav player-page">
-      <PageBackActions />
-
-      <h1 className="page-heading">Player Profile</h1>
-
+    <div className="page player-page">
       <div className="player-top-grid">
         <section className="panel player-overview-card">
           <div className="player-overview-head">
@@ -251,7 +243,7 @@ export default function PlayerPage() {
               />
             </div>
             <div className="player-overview-name">
-              <h2>{playerProfile.handle ?? playerProfile.playerName ?? "Player"}</h2>
+              <h1>{playerProfile.handle ?? playerProfile.playerName ?? "Player"}</h1>
               <div className="player-overview-meta">
                 <div className="player-overview-meta-row">
                   <span>Country</span>
@@ -307,7 +299,7 @@ export default function PlayerPage() {
 
       <section className="panel player-career-card">
         <div className="section-header">
-          <h2>Career Spotlight</h2>
+          <h2>Career totals</h2>
           <div className="section-controls">
             <StatPicker
               categories={statCategories}

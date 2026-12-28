@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import type { FeedbackListRow, FeedbackType } from "../types/api";
 
@@ -15,7 +14,6 @@ function stringifyContext(value: Record<string, unknown> | null) {
 }
 
 export default function FeedbackPage() {
-  const navigate = useNavigate();
   const [rows, setRows] = useState<FeedbackListRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -79,11 +77,7 @@ export default function FeedbackPage() {
   }
 
   return (
-    <div className="page page-no-nav">
-      <button className="ghost back-button" onClick={() => navigate("/")}>
-        &larr; Back to Dashboard
-      </button>
-
+    <div className="page">
       <div>
         <h1 className="page-heading" style={{ marginBottom: 6 }}>Feedback</h1>
         <div className="page-heading-sub">{rows.length} submissions</div>

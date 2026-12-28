@@ -81,23 +81,27 @@ RLCS Stats is a full-stack statistics platform for Rocket League Championship Se
 - `src/App.tsx` - Routing only (no global search state — each page owns its own)
 - `src/main.tsx` - React entry point
 - `src/pages/` - Page-level components
-  - `HomePage.tsx` - Dashboard (search, standings, insights, featured)
+  - `HomePage.tsx` - Title, search and four panels (`components/home/`): records, standings, latest event, top players
+  - `EventsPage.tsx` - All events with winner and runner-up
   - `PlayerPage.tsx` - Player profile (orchestrates `PlayerResultsPanel`, `PlayerSeasonPanel`)
   - `RosterPage.tsx` - Team/roster profile
-  - `EventPage.tsx` - Event detail (orchestrates `EventBracketPanel`, `EventLeaderboardsPanel`, `EventSearchWidget`)
+  - `EventPage.tsx` - Event detail (orchestrates `EventBracketPanel`, `EventLeaderboardsPanel`)
   - `StatPage.tsx` - Multi-stat leaderboard grid (see ADR 0001)
   - `ComparePage.tsx` - Head-to-head compare
   - `SeriesPage.tsx` - Series detail
   - `FeedbackPage.tsx` - Feedback log
 - `src/components/` - Reusable UI components (`ComparePanel`, `FeaturedPanel`, `Leaderboard`, `StatPicker`, `SeasonTable`, etc.)
   - `player/` - Player page sub-panels (`PlayerResultsPanel`, `PlayerSeasonPanel`)
-  - `event/` - Event page sub-panels (`EventBracketPanel`, `EventLeaderboardsPanel`, `EventSearchWidget`)
+  - `event/` - Event page sub-panels (`EventBracketPanel`, `EventLeaderboardsPanel`)
   - `ui/` - Generic primitives (`PanelState`, `SkeletonBlock`, `SkeletonRows`)
+  - `home/` - Home page panels
+  - `SiteHeader`, `SiteSearch`, `SiteFooter` - Shared shell. The home page has no header; its title and search replace it
+  - `PlayoffRounds`, `SeriesScore`, `TeamLogo` - Shared by the home and event pages
 - `src/hooks/` - `useAsyncResource`, `useMeta`, `useShare`, `useStatLeaderboards`, `useStatSelection`, `useTeamLogos`
 - `src/api/index.ts` - Single `request<T>()` client with per-endpoint typed param interfaces (`api.search()`, `api.statsTop()`, etc.)
 - `src/utils/` - Formatting and routing helpers (`format.ts` exports `ordinal`, `placementLabel`, `formatPlacement`; `normalize.ts` exports `imageUrl`, which returns the local copy of a photo or logo; `compare.ts`, `event-routing.ts`, `team-routing.ts`, etc.)
 - `src/types/` - TypeScript type definitions
-- `src/styles.css` - Single global stylesheet
+- `src/styles.css` - Single global stylesheet. Style rules: one panel deep, one heading per panel, orange for the numbers that matter, no gradients, shadows or load animations
 
 ---
 
@@ -194,6 +198,7 @@ bun run verify:data      # Run scripts/verify-data-integrity.ts against current 
 | `GET /api/featured` | Featured player categories |
 | `GET /api/insights` | Homepage "Fast Insights" categories (in-memory cached) |
 | `GET /api/standings` | Season standings |
+| `GET /api/events` | All events, newest first, with winner and runner-up |
 | `GET /api/events/{id}` | Event detail, placements, bracket, leaderboards |
 | `GET /api/series`, `GET /api/series/{id}`, `GET /api/series/meta` | Series listing + detail |
 | `POST /api/feedback` | Submit feedback (listing and updating are local only) |

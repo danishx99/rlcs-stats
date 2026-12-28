@@ -303,7 +303,6 @@ export default function ComparePanel({
         <>
           <div className="panel-header inline">
             <div>
-              <p className="panel-label">Series History</p>
               <h4>Head-to-Head Series</h4>
             </div>
           </div>

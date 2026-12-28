@@ -2,6 +2,7 @@ import type {
   CompareHistoryResponse,
   CompareResponse,
   EventDetailResponse,
+  EventsListResponse,
   InsightsResponse,
   FeedbackListResponse,
   FeedbackSubmitRequest,
@@ -339,6 +340,9 @@ export const api = {
   },
   standings(params?: StandingsParams) {
     return fetchJson<StandingsResponse>("/api/standings", params);
+  },
+  events() {
+    return fetchJson<EventsListResponse>("/api/events");
   },
   eventDetail(eventId: string, params?: EventDetailParams) {
     return fetchJson<EventDetailResponse>(`/api/events/${encodeURIComponent(eventId)}`, params);

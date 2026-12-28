@@ -13,7 +13,7 @@ import { handleSearch } from "./src/routes/search";
 import { handleSeriesDetail, handleSeriesList, handleSeriesMeta } from "./src/routes/series";
 import { handleStandings } from "./src/routes/standings";
 import { handleStatsTop } from "./src/routes/stats";
-import { handleEventDetail } from "./src/routes/events";
+import { handleEventDetail, handleEventsList } from "./src/routes/events";
 import { FEEDBACK_SUBMIT_LIMIT, createRateLimiter } from "./src/middleware/rate-limit";
 
 // The public API. Vercel serves it from api/index.ts; server/index.ts adds local-only routes.
@@ -62,6 +62,7 @@ app.get("/api/stats/top", (c) => handleStatsTop(c));
 app.get("/api/featured", (c) => handleFeatured(c));
 app.get("/api/standings", (c) => handleStandings(c));
 app.get("/api/insights", (c) => handleInsights(c));
+app.get("/api/events", (c) => handleEventsList(c));
 app.get("/api/events/:eventName", (c) => handleEventDetail(c, c.req.param("eventName")));
 app.post("/api/feedback", feedbackSubmitRateLimit, feedbackBodyLimit, (c) => handleFeedbackSubmit(c));
 
@@ -87,6 +88,7 @@ const apiMethodRules: Array<{ pattern: RegExp; methods: Set<string> }> = [
   { pattern: /^\/api\/featured$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/standings$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/insights$/, methods: new Set(["GET"]) },
+  { pattern: /^\/api\/events$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/events\/[^/]+$/, methods: new Set(["GET"]) },
   { pattern: /^\/api\/feedback$/, methods: new Set(["GET", "POST"]) },
   { pattern: /^\/api\/feedback\/[^/]+$/, methods: new Set(["PATCH"]) }

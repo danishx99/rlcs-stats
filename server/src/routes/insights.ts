@@ -124,7 +124,7 @@ export async function handleInsights(c: Context) {
   const queryDefinitions = [
     {
       key: "highest_in_game_score",
-      title: "Highest in-game score",
+      title: "Highest score in a game",
       subtitle: "Top player scores in a single game",
       valueLabel: "Score",
       valueDisplay: formatInt,
@@ -257,7 +257,7 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "longest_overtimes",
-      title: "Longest overtimes",
+      title: "Longest overtime",
       subtitle: "Longest OT durations by game",
       valueLabel: "OT",
       valueDisplay: formatSeconds,
@@ -302,7 +302,7 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "most_rlcs_games_played",
-      title: "Most RLCS games played",
+      title: "Most games played",
       subtitle: "Highest total games by player",
       valueLabel: "Games",
       valueDisplay: formatInt,
@@ -326,7 +326,7 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "most_goals_single_game",
-      title: "Most goals in a single game",
+      title: "Most goals in a game",
       subtitle: "Highest player goal output in one game",
       valueLabel: "Goals",
       valueDisplay: formatInt,
