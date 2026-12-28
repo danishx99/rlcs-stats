@@ -23,6 +23,16 @@ function Holder({ row }: { row: TopQueryRow }) {
   );
 }
 
+function Context({ row }: { row: TopQueryRow }) {
+  return (
+    <small>
+      {row.eventId
+        ? <Link to={`/events/${encodeURIComponent(row.eventId)}`}>{contextOf(row)}</Link>
+        : contextOf(row)}
+    </small>
+  );
+}
+
 export default function RecordsPanel() {
   const { data, error } = useAsyncResource(() => api.insights({ ...REGIONAL_3V3, limit: 6 }), []);
 
@@ -34,25 +44,20 @@ export default function RecordsPanel() {
       </div>
       {error && <PanelState state="error" message="Failed to load records." />}
       {!data && !error && <SkeletonRows rows={6} rowHeight={52} />}
-      {data?.categories.filter(({ rows }) => rows.length > 0).map(({ key, title, rows }) => (
+      {data?.categories.filter(({ rows }) => rows.length > 0).map(({ key, title, rows: [best, ...others] }) => (
         <details key={key}>
           <summary>
             <span>
               <small>{title}</small>
-              <strong>{rows[0].label}</strong> <small>{contextOf(rows[0])}</small>
+              <strong><Holder row={best} /></strong> <Context row={best} />
             </span>
-            <span className="records-value">{rows[0].valueDisplay}</span>
+            <span className="records-value">{best.valueDisplay}</span>
           </summary>
           <ol>
-            {rows.map((row, index) => (
+            {others.map((row, index) => (
               <li key={`${row.id}-${index}`}>
                 <span>
-                  <Holder row={row} />{" "}
-                  <small>
-                    {row.eventId
-                      ? <Link to={`/events/${encodeURIComponent(row.eventId)}`}>{contextOf(row)}</Link>
-                      : contextOf(row)}
-                  </small>
+                  <Holder row={row} /> <Context row={row} />
                 </span>
                 <span>{row.valueDisplay}</span>
               </li>
