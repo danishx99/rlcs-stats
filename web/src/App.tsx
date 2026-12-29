@@ -17,7 +17,10 @@ import SiteHeader from "./components/SiteHeader";
 export default function App() {
   const { pathname } = useLocation();
   useEffect(wakeDatabase, []);
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  // The braces matter: scrollTo returns a Promise in current Chrome, and React would call it as a cleanup function.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   const { meta: baseMeta } = useMeta({
     mode: "3s",
