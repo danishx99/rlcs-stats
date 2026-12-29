@@ -1,0 +1,14 @@
+.env*
+**/.env*
+.git
+/.notes
+/cache
+/data
+/docs
+/env
+node_modules
+/out
+/plans
+/reference
+/web/dist
+/web/public/data

@@ -124,11 +124,18 @@ export async function handleInsights(c: Context) {
   const queryDefinitions = [
     {
       key: "highest_in_game_score",
-      title: "Highest in-game score",
+      title: "Highest score in a game",
       subtitle: "Top player scores in a single game",
       valueLabel: "Score",
       valueDisplay: formatInt,
       sql: (limitParam: string) => `
+        WITH top_games AS (
+          SELECT s.*
+          FROM stats s
+          ${baseWhere}
+          ORDER BY s."Score_All Zones" DESC NULLS LAST, s.id
+          LIMIT ${limitParam}
+        )
         SELECT
           s."Unique ID" AS id,
           COALESCE(p."Primary Handle", s."Player Name") AS label,
@@ -137,8 +144,8 @@ export async function handleInsights(c: Context) {
           s."Season" AS season,
           s."Split" AS split,
           s."Event" AS event,
-          MIN(s."Team") OVER (PARTITION BY s."Match ID", s."Game Number") AS team_a,
-          MAX(s."Team") OVER (PARTITION BY s."Match ID", s."Game Number") AS team_b,
+          teams.team_a,
+          teams.team_b,
           p."Photo URL" AS photo_url,
           md5(
             LOWER(TRIM(COALESCE(s."Season", ''))) || '|' ||
@@ -148,11 +155,16 @@ export async function handleInsights(c: Context) {
             LOWER(TRIM(COALESCE(s."scope", ''))) || '|' ||
             LOWER(TRIM(COALESCE(s."tier", '')))
           ) AS event_id
-        FROM stats s
+        FROM top_games s
         LEFT JOIN players p ON p."Unique ID" = s."Unique ID"
-        ${baseWhere}
-        ORDER BY s."Score_All Zones" DESC NULLS LAST
-        LIMIT ${limitParam};
+        CROSS JOIN LATERAL (
+          SELECT MIN(g."Team") AS team_a, MAX(g."Team") AS team_b
+          FROM stats g
+          WHERE g."Match ID" = s."Match ID"
+            AND g."Game Number" = s."Game Number"
+            AND g.series_id = s.series_id
+        ) teams
+        ORDER BY s."Score_All Zones" DESC NULLS LAST, s.id;
       `
     },
     {
@@ -162,39 +174,60 @@ export async function handleInsights(c: Context) {
       valueLabel: "Goals",
       valueDisplay: formatInt,
       sql: (limitParam: string) => `
-        WITH series_rows AS (
+        WITH player_series AS (
           SELECT
-            s.*,
-            MIN(s."Team") OVER (PARTITION BY s.series_id) AS team_a,
-            MAX(s."Team") OVER (PARTITION BY s.series_id) AS team_b
+            s.series_id,
+            s."Unique ID" AS id,
+            MIN(s."Player Name") AS player_name,
+            MIN(s."Team") AS team,
+            SUM(COALESCE(s."Goals_All Zones", 0))::INT AS value,
+            MIN(s."Season") AS season,
+            MIN(s."Split") AS split,
+            MIN(s."Event") AS event,
+            MIN(s."mode") AS mode,
+            MIN(s."scope") AS scope,
+            MIN(s."tier") AS tier
           FROM stats s
           ${withExtraFilter(baseWhere, "s.series_id IS NOT NULL")}
+          GROUP BY s.series_id, s."Unique ID"
+          HAVING SUM(COALESCE(s."Goals_All Zones", 0)) > 0
+        ),
+        top_series AS (
+          SELECT
+            ps.*,
+            COALESCE(p."Primary Handle", ps.player_name) AS label,
+            p."Photo URL" AS photo_url
+          FROM player_series ps
+          LEFT JOIN players p ON p."Unique ID" = ps.id
+          ORDER BY ps.value DESC, label, ps.series_id
+          LIMIT ${limitParam}
         )
         SELECT
-          sr."Unique ID" AS id,
-          COALESCE(MIN(p."Primary Handle"), MIN(sr."Player Name")) AS label,
-          MIN(sr."Team") AS team,
-          SUM(COALESCE(sr."Goals_All Zones", 0))::INT AS value,
-          MIN(sr."Season") AS season,
-          MIN(sr."Split") AS split,
-          MIN(sr."Event") AS event,
-          MIN(sr.team_a) AS team_a,
-          MIN(sr.team_b) AS team_b,
-          MIN(p."Photo URL") AS photo_url,
+          ts.id,
+          ts.label,
+          ts.team,
+          ts.value,
+          ts.season,
+          ts.split,
+          ts.event,
+          teams.team_a,
+          teams.team_b,
+          ts.photo_url,
           md5(
-            LOWER(TRIM(COALESCE(MIN(sr."Season"), ''))) || '|' ||
-            LOWER(TRIM(COALESCE(MIN(sr."Split"), ''))) || '|' ||
-            LOWER(TRIM(COALESCE(MIN(sr."Event"), ''))) || '|' ||
-            LOWER(TRIM(COALESCE(MIN(sr."mode"), ''))) || '|' ||
-            LOWER(TRIM(COALESCE(MIN(sr."scope"), ''))) || '|' ||
-            LOWER(TRIM(COALESCE(MIN(sr."tier"), '')))
+            LOWER(TRIM(COALESCE(ts.season, ''))) || '|' ||
+            LOWER(TRIM(COALESCE(ts.split, ''))) || '|' ||
+            LOWER(TRIM(COALESCE(ts.event, ''))) || '|' ||
+            LOWER(TRIM(COALESCE(ts.mode, ''))) || '|' ||
+            LOWER(TRIM(COALESCE(ts.scope, ''))) || '|' ||
+            LOWER(TRIM(COALESCE(ts.tier, '')))
           ) AS event_id
-        FROM series_rows sr
-        LEFT JOIN players p ON p."Unique ID" = sr."Unique ID"
-        GROUP BY sr.series_id, sr."Unique ID"
-        HAVING SUM(COALESCE(sr."Goals_All Zones", 0)) > 0
-        ORDER BY value DESC, label
-        LIMIT ${limitParam};
+        FROM top_series ts
+        CROSS JOIN LATERAL (
+          SELECT MIN(g."Team") AS team_a, MAX(g."Team") AS team_b
+          FROM stats g
+          WHERE g.series_id = ts.series_id
+        ) teams
+        ORDER BY ts.value DESC, ts.label, ts.series_id;
       `
     },
     {
@@ -224,7 +257,7 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "longest_overtimes",
-      title: "Longest overtimes",
+      title: "Longest overtime",
       subtitle: "Longest OT durations by game",
       valueLabel: "OT",
       valueDisplay: formatSeconds,
@@ -269,7 +302,7 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "most_rlcs_games_played",
-      title: "Most RLCS games played",
+      title: "Most games played",
       subtitle: "Highest total games by player",
       valueLabel: "Games",
       valueDisplay: formatInt,
@@ -293,11 +326,18 @@ export async function handleInsights(c: Context) {
     },
     {
       key: "most_goals_single_game",
-      title: "Most goals in a single game",
+      title: "Most goals in a game",
       subtitle: "Highest player goal output in one game",
       valueLabel: "Goals",
       valueDisplay: formatInt,
       sql: (limitParam: string) => `
+        WITH top_games AS (
+          SELECT s.*
+          FROM stats s
+          ${baseWhere}
+          ORDER BY s."Goals_All Zones" DESC NULLS LAST, s.id
+          LIMIT ${limitParam}
+        )
         SELECT
           s."Unique ID" AS id,
           COALESCE(p."Primary Handle", s."Player Name") AS label,
@@ -306,8 +346,8 @@ export async function handleInsights(c: Context) {
           s."Season" AS season,
           s."Split" AS split,
           s."Event" AS event,
-          MIN(s."Team") OVER (PARTITION BY s."Match ID", s."Game Number") AS team_a,
-          MAX(s."Team") OVER (PARTITION BY s."Match ID", s."Game Number") AS team_b,
+          teams.team_a,
+          teams.team_b,
           p."Photo URL" AS photo_url,
           md5(
             LOWER(TRIM(COALESCE(s."Season", ''))) || '|' ||
@@ -317,11 +357,16 @@ export async function handleInsights(c: Context) {
             LOWER(TRIM(COALESCE(s."scope", ''))) || '|' ||
             LOWER(TRIM(COALESCE(s."tier", '')))
           ) AS event_id
-        FROM stats s
+        FROM top_games s
         LEFT JOIN players p ON p."Unique ID" = s."Unique ID"
-        ${baseWhere}
-        ORDER BY s."Goals_All Zones" DESC NULLS LAST
-        LIMIT ${limitParam};
+        CROSS JOIN LATERAL (
+          SELECT MIN(g."Team") AS team_a, MAX(g."Team") AS team_b
+          FROM stats g
+          WHERE g."Match ID" = s."Match ID"
+            AND g."Game Number" = s."Game Number"
+            AND g.series_id = s.series_id
+        ) teams
+        ORDER BY s."Goals_All Zones" DESC NULLS LAST, s.id;
       `
     }
   ] as const;

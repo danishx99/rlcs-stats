@@ -37,7 +37,7 @@ RLCS Stats is a full-stack statistics platform for Rocket League Championship Se
   - `data/players/` - Player metadata CSVs
 - `out/` - Generated import reports (`out/import-report.json`)
 - `sql/` - General SQL queries for migrations and data validation
-- `scripts/` - Deploy and data-integrity helpers
+- `scripts/` - Static data and image builders, data-integrity helpers. See `docs/deploy.md`
 - `tests/` - Unit (`tests/unit`) and integration (`tests/integration`) tests
 - `docker-compose.yml` - Postgres + Adminer services (dev)
 - `docker-compose.prod.yml` - Prod-like compose with image-cache volume
@@ -57,7 +57,8 @@ RLCS Stats is a full-stack statistics platform for Rocket League Championship Se
 - `util/types.ts` - Shared loader types (`ColumnSpec`, `ColumnType`, `CellValue`, `FileReport`, `RowError`)
 
 ### API Server (`server/`)
-- `index.ts` - Hono app entry point: middleware (CORS, body limit), route registration, `serve()`
+- `app.ts` - Hono app: middleware (CORS, body limit) and public routes. `api/index.ts` serves it on Vercel
+- `index.ts` - Local server; adds the local-only feedback list and update routes
 - `src/config.ts` / `db.ts` / `types.ts` / `spotlight.ts` - Shared server modules
 - `src/routes/` - API route handlers
   - `players.ts` - Player search, profiles, season + results
@@ -72,7 +73,6 @@ RLCS Stats is a full-stack statistics platform for Rocket League Championship Se
   - `standings.ts` - Season standings
   - `insights.ts` - Homepage "Fast Insights" queries (inline SQL, in-memory cache)
   - `feedback.ts` - Feedback submission
-  - `image.ts` - Image proxy: resize + WebP + disk cache. See `docs/image-proxy.md`
 - `src/utils/` - Cross-route helpers: `filters.ts`, `responses.ts` (`jsonCached`, `errorJson`), `phases.ts`, `roster.ts`, `sql.ts` (`columnRef`), `stats.ts` (`metricExpression`, `ratingExpression`)
 - `sql/` - SQL query templates organized by route
   - `players/`, `rosters/`, `compare/`, `stats/`, `meta/`, `events/`, `series/`, `standings/`, `search/`, `featured/`
@@ -81,23 +81,27 @@ RLCS Stats is a full-stack statistics platform for Rocket League Championship Se
 - `src/App.tsx` - Routing only (no global search state — each page owns its own)
 - `src/main.tsx` - React entry point
 - `src/pages/` - Page-level components
-  - `HomePage.tsx` - Dashboard (search, standings, insights, featured)
+  - `HomePage.tsx` - Title, search and four panels (`components/home/`): records, standings, latest event, top players
+  - `EventsPage.tsx` - All events with winner and runner-up
   - `PlayerPage.tsx` - Player profile (orchestrates `PlayerResultsPanel`, `PlayerSeasonPanel`)
   - `RosterPage.tsx` - Team/roster profile
-  - `EventPage.tsx` - Event detail (orchestrates `EventBracketPanel`, `EventLeaderboardsPanel`, `EventSearchWidget`)
+  - `EventPage.tsx` - Event detail (orchestrates `EventBracketPanel`, `EventLeaderboardsPanel`)
   - `StatPage.tsx` - Multi-stat leaderboard grid (see ADR 0001)
   - `ComparePage.tsx` - Head-to-head compare
   - `SeriesPage.tsx` - Series detail
   - `FeedbackPage.tsx` - Feedback log
 - `src/components/` - Reusable UI components (`ComparePanel`, `FeaturedPanel`, `Leaderboard`, `StatPicker`, `SeasonTable`, etc.)
   - `player/` - Player page sub-panels (`PlayerResultsPanel`, `PlayerSeasonPanel`)
-  - `event/` - Event page sub-panels (`EventBracketPanel`, `EventLeaderboardsPanel`, `EventSearchWidget`)
+  - `event/` - Event page sub-panels (`EventBracketPanel`, `EventLeaderboardsPanel`)
   - `ui/` - Generic primitives (`PanelState`, `SkeletonBlock`, `SkeletonRows`)
+  - `home/` - Home page panels
+  - `SiteHeader`, `SiteSearch`, `SiteFooter` - Shared shell. The home page has no header; its title and search replace it
+  - `PlayoffRounds`, `SeriesScore`, `TeamLogo` - Shared by the home and event pages
 - `src/hooks/` - `useAsyncResource`, `useMeta`, `useShare`, `useStatLeaderboards`, `useStatSelection`, `useTeamLogos`
 - `src/api/index.ts` - Single `request<T>()` client with per-endpoint typed param interfaces (`api.search()`, `api.statsTop()`, etc.)
-- `src/utils/` - Formatting and routing helpers (`format.ts` exports `ordinal`, `placementLabel`, `formatPlacement`; `normalize.ts` exports `proxyImageUrl` which delegates to `resolveApiPath`; `compare.ts`, `event-routing.ts`, `team-routing.ts`, etc.)
+- `src/utils/` - Formatting and routing helpers (`format.ts` exports `ordinal`, `placementLabel`, `formatPlacement`; `normalize.ts` exports `imageUrl`, which returns the local copy of a photo or logo; `compare.ts`, `event-routing.ts`, `team-routing.ts`, etc.)
 - `src/types/` - TypeScript type definitions
-- `src/styles.css` - Single global stylesheet
+- `src/styles.css` - Single global stylesheet. Style rules: one panel deep, one heading per panel, orange for the numbers that matter, no gradients, shadows or load animations
 
 ---
 
@@ -194,10 +198,11 @@ bun run verify:data      # Run scripts/verify-data-integrity.ts against current 
 | `GET /api/featured` | Featured player categories |
 | `GET /api/insights` | Homepage "Fast Insights" categories (in-memory cached) |
 | `GET /api/standings` | Season standings |
+| `GET /api/events` | All events, newest first, with winner and runner-up |
 | `GET /api/events/{id}` | Event detail, placements, bracket, leaderboards |
 | `GET /api/series`, `GET /api/series/{id}`, `GET /api/series/meta` | Series listing + detail |
-| `GET /api/feedback` (and `POST`) | Feedback log |
-| `GET /api/image` | Image proxy with resize, WebP encode, and 30-day disk cache (see `docs/image-proxy.md`) |
+| `POST /api/feedback` | Submit feedback (listing and updating are local only) |
+| `GET /api/wake` | Wake the sleeping database |
 
 ---
 

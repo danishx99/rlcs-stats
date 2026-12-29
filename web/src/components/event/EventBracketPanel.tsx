@@ -1,9 +1,14 @@
 import { Fragment } from "react";
+import { api } from "../../api";
+import { useAsyncResource } from "../../hooks/useAsyncResource";
 import type { EventBracket, EventDetail, EventTeam } from "../../types/api";
+import { groupPlayoffRounds } from "../../utils/events";
 import { placementLabel } from "../../utils/format";
-import { proxyImageUrl } from "../../utils/normalize";
+import { imageUrl } from "../../utils/normalize";
 import PlayerNameWithPhoto from "../PlayerNameWithPhoto";
 import TeamNameWithLogo from "../TeamNameWithLogo";
+import PlayoffRounds from "../PlayoffRounds";
+import PanelState from "../ui/PanelState";
 
 export type EventBracketPanelProps = {
   event: EventDetail;
@@ -15,7 +20,7 @@ export type EventBracketPanelProps = {
 };
 
 /**
- * Top-Teams list (left) + Bracket image (right) for an event detail page.
+ * Top-Teams list (left) + Bracket image, or playoff results when we have no image (right).
  */
 export default function EventBracketPanel({
   event,
@@ -28,6 +33,18 @@ export default function EventBracketPanel({
   const isInProgress = event.status === "in_progress";
   const visibleTeams = showAllPlacements || isInProgress ? teams : teams.slice(0, topTeamsLimit);
   const isOnesEvent = event.mode === "1s";
+  const { data: series, error: seriesError } = useAsyncResource(
+    () => api.seriesList({
+      gameMode: event.mode,
+      scope: event.scope,
+      tier: event.tier,
+      season: event.season,
+      split: event.split,
+      event: event.name
+    }),
+    [event.id]
+  );
+  const hasPlayoffs = series !== null && groupPlayoffRounds(series.rows).length > 0;
 
   return (
     <div className="event-grid">
@@ -93,7 +110,7 @@ export default function EventBracketPanel({
             })}
           </ol>
         ) : (
-          <p className="dash-search-status">No placement data for this event.</p>
+          <p className="empty">No placement data for this event.</p>
         )}
       </div>
       <div className="event-panel panel">
@@ -105,7 +122,7 @@ export default function EventBracketPanel({
             </a>
           )}
         </div>
-        {bracket && proxyImageUrl(bracket.imageUrl, { size: 1024 }) ? (
+        {bracket && imageUrl(bracket.imageUrl, { size: 1024 }) ? (
           <a
             className="event-bracket-image-link"
             href={bracket.imageUrl}
@@ -114,13 +131,17 @@ export default function EventBracketPanel({
           >
             <img
               className="event-bracket-image"
-              src={proxyImageUrl(bracket.imageUrl, { size: 1024 })!}
+              src={imageUrl(bracket.imageUrl, { size: 1024 })!}
               alt={`${event.name} bracket`}
               loading="lazy"
             />
           </a>
         ) : (
-          <p className="dash-search-status">No bracket resources for this event.</p>
+          <>
+            {seriesError && <PanelState state="error" message="Failed to load the playoffs." />}
+            {hasPlayoffs && <PlayoffRounds series={series!.rows} />}
+            {series && !hasPlayoffs && <p className="empty">No bracket for this event.</p>}
+          </>
         )}
       </div>
     </div>

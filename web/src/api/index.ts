@@ -2,6 +2,7 @@ import type {
   CompareHistoryResponse,
   CompareResponse,
   EventDetailResponse,
+  EventsListResponse,
   InsightsResponse,
   FeedbackListResponse,
   FeedbackSubmitRequest,
@@ -22,6 +23,10 @@ import type {
   SeasonResponse,
   StandingsResponse
 } from "../types/api";
+import { searchIndex, staticDataPath, type SearchIndex } from "./static-data";
+
+// True on Vercel, where scripts/build-static-data.ts has prepared the common responses.
+const USE_STATIC_DATA = import.meta.env.VITE_STATIC_DATA === "1";
 
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8787";
 const API_TIMEOUT_MS = Number.parseInt(import.meta.env.VITE_API_TIMEOUT_MS || "30000", 10);
@@ -63,15 +68,19 @@ type RequestOptions = {
   signal?: AbortSignal;
 };
 
+function toSearchParams(params: QueryParams = {}) {
+  const result = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value === undefined || value === null || value === "") return;
+    result.set(key, String(value));
+  });
+  return result;
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, params, signal } = options;
   const url = new URL(resolveApiPath(path), window.location.origin);
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      if (value === undefined || value === null || value === "") return;
-      url.searchParams.set(key, String(value));
-    });
-  }
+  url.search = toSearchParams(params).toString();
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
@@ -107,12 +116,37 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   return (await response.json()) as T;
 }
 
-export function fetchJson<T>(
+// Never prepared, because the combinations are endless. Skip the lookup.
+const NEVER_STATIC = /^\/api\/(compare|feedback)/;
+
+export async function fetchJson<T>(
   path: string,
   params?: QueryParams,
   options?: { signal?: AbortSignal }
 ) {
+  if (USE_STATIC_DATA && !NEVER_STATIC.test(path)) {
+    const response = await fetch(staticDataPath(path, toSearchParams(params)), { signal: options?.signal });
+    if (response.ok) return (await response.json()) as T;
+  }
   return request<T>(path, { params, signal: options?.signal });
+}
+
+let searchIndexPromise: Promise<SearchIndex> | null = null;
+
+function loadSearchIndex() {
+  searchIndexPromise ??= fetch("/data/search-index.json").then((response) => {
+    if (!response.ok) throw new Error(`Search index error ${response.status}`);
+    return response.json() as Promise<SearchIndex>;
+  }).catch((error) => {
+    searchIndexPromise = null; // let the next search try again
+    throw error;
+  });
+  return searchIndexPromise;
+}
+
+/** Wakes the sleeping database, so it is ready if this visitor uses a filter or comparison. */
+export function wakeDatabase() {
+  if (USE_STATIC_DATA) void fetch("/api/wake");
 }
 
 export function postJson<TResponse>(path: string, body: unknown, options?: { signal?: AbortSignal }) {
@@ -255,7 +289,8 @@ export const api = {
   seriesDetail(seriesId: string) {
     return fetchJson<SeriesDetailResponse>(`/api/series/${encodeURIComponent(seriesId)}`);
   },
-  search(params: SearchParams, options?: { signal?: AbortSignal }) {
+  async search(params: SearchParams, options?: { signal?: AbortSignal }) {
+    if (USE_STATIC_DATA) return searchIndex(await loadSearchIndex(), params);
     return fetchJson<SearchResponse>("/api/search", params, options);
   },
   players(params?: PlayersListParams) {
@@ -280,13 +315,13 @@ export const api = {
     return fetchJson<PlayerResultsResponse>(`/api/players/${id}/results`, params);
   },
   rosterProfile(id: string, params?: RosterProfileParams) {
-    return fetchJson<{ roster: RosterProfile }>(`/api/rosters/${id}`, params);
+    return fetchJson<{ roster: RosterProfile }>(`/api/rosters/${encodeURIComponent(id)}`, params);
   },
   rosterSeason(id: string, params?: RosterSeasonParams) {
-    return fetchJson<SeasonResponse>(`/api/rosters/${id}/season`, params);
+    return fetchJson<SeasonResponse>(`/api/rosters/${encodeURIComponent(id)}/season`, params);
   },
   rosterResults(id: string, params: RosterResultsParams) {
-    return fetchJson<RosterResultsResponse>(`/api/rosters/${id}/results`, params);
+    return fetchJson<RosterResultsResponse>(`/api/rosters/${encodeURIComponent(id)}/results`, params);
   },
   compare(params: CompareParams) {
     return fetchJson<CompareResponse>("/api/compare", params);
@@ -305,6 +340,9 @@ export const api = {
   },
   standings(params?: StandingsParams) {
     return fetchJson<StandingsResponse>("/api/standings", params);
+  },
+  events() {
+    return fetchJson<EventsListResponse>("/api/events");
   },
   eventDetail(eventId: string, params?: EventDetailParams) {
     return fetchJson<EventDetailResponse>(`/api/events/${encodeURIComponent(eventId)}`, params);

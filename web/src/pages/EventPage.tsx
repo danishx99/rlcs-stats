@@ -2,16 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import type { EventBracket, EventDetail, EventTeam, LeaderboardResponse, MetaResponse, StatCategory, StatOption } from "../types/api";
-import { formatDate } from "../utils/date";
 import { buildEventPath } from "../utils/event-routing";
-import { sortEventsLanLast } from "../utils/events";
+import { eventTitle, formatDateRange, sortEventsLanLast } from "../utils/events";
 import PanelState from "../components/ui/PanelState";
 import SkeletonBlock from "../components/ui/SkeletonBlock";
-import PageBackActions from "../components/PageBackActions";
 import { useShare } from "../hooks/useShare";
 import EventBracketPanel from "../components/event/EventBracketPanel";
 import EventLeaderboardsPanel from "../components/event/EventLeaderboardsPanel";
-import EventSearchWidget from "../components/event/EventSearchWidget";
 import { useStatLeaderboards } from "../hooks/useStatLeaderboards";
 
 const CORE_LEADERBOARDS = [
@@ -250,8 +247,7 @@ export default function EventPage() {
 
   if (loading) {
     return (
-      <div className="page page-no-nav" aria-busy="true">
-        <PageBackActions />
+      <div className="page" aria-busy="true">
         <div className="event-top-bar">
           <SkeletonBlock height={44} width="100%" />
           <div className="event-nav-filters">
@@ -284,8 +280,7 @@ export default function EventPage() {
 
   if (error || !event) {
     return (
-      <div className="page page-no-nav">
-        <PageBackActions />
+      <div className="page">
         <div className="empty-state">{error || "Event not found."}</div>
         {error ? (
           <div style={{ marginTop: 10 }}>
@@ -298,10 +293,7 @@ export default function EventPage() {
     );
   }
 
-  const dateRange = [event.minDate, event.maxDate]
-    .filter(Boolean)
-    .map((d) => formatDate(d!))
-    .join(" – ");
+  const dateRange = event.minDate && event.maxDate ? formatDateRange(event.minDate, event.maxDate) : "";
   const isLanEvent = event.scope === "international" && (event.tier === "major" || event.tier === "worlds");
 
   const coreLeaderboardMap = new Map(leaderboards.map((lb) => [lb.metric.key, lb]));
@@ -314,13 +306,9 @@ export default function EventPage() {
   }, []);
 
   return (
-    <div className="page page-no-nav">
-      <PageBackActions />
-
-      {/* Search bar + navigation filters */}
+    <div className="page">
+      {/* Navigation filters */}
       <div className="event-top-bar">
-        <EventSearchWidget />
-
         {metaLoading && !meta ? (
           <div className="event-nav-filters" aria-hidden="true">
             <SkeletonBlock height={38} />
@@ -388,9 +376,9 @@ export default function EventPage() {
       {/* Event header */}
       <div className="event-heading-row">
         <div>
-          <h1 className="page-heading" style={{ marginBottom: 6 }}>{event.name}</h1>
+          <h1 className="page-heading" style={{ marginBottom: 6 }}>{eventTitle({ name: event.name, split: event.split ?? "" })}</h1>
           <div className="page-heading-sub">
-            {[event.season, event.split].filter(Boolean).join(" / ")}
+            {event.season} season
             {dateRange && <> &middot; {dateRange}</>}
           </div>
         </div>
@@ -407,10 +395,10 @@ export default function EventPage() {
           <div className="section-header">
             <h2>LAN View Coming Soon</h2>
           </div>
-          <p className="dash-search-status">
+          <p className="empty">
             This event currently contains only SSA-involved match slices, so the standard regional event view is not accurate.
           </p>
-          <p className="dash-search-status">
+          <p className="empty">
             A dedicated LAN event view will be added to reflect limited-slice data properly.
           </p>
         </div>

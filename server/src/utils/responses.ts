@@ -1,7 +1,8 @@
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
-const DEFAULT_READ_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=300";
+// Data changes only when CSVs are loaded, which is followed by a deploy, and a deploy clears the CDN.
+const DEFAULT_READ_CACHE_CONTROL = "public, max-age=60, s-maxage=86400, stale-while-revalidate=604800";
 
 export function jsonCached(
   c: Context,

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useTeamLogos } from "../hooks/useTeamLogos";
-import { proxyImageUrl, DEFAULT_TEAM_LOGO } from "../utils/normalize";
+import { imageUrl, DEFAULT_TEAM_LOGO } from "../utils/normalize";
 import { toOrgRosterId } from "../utils/roster";
 
 type TeamNameWithLogoProps = {
@@ -23,14 +23,14 @@ export default function TeamNameWithLogo({
   const logos = useTeamLogos([team ?? ""]);
   const key = useMemo(() => (team ? team.trim().toUpperCase() : ""), [team]);
   const resolved = key ? logos.get(key) ?? null : null;
-  const direct = proxyImageUrl(logoUrl ?? null, { size: 128 });
+  const direct = imageUrl(logoUrl ?? null, { size: 128 });
   const image = direct ?? resolved;
   const canLink = link && label !== "—";
   const targetRosterId = rosterId?.trim() || toOrgRosterId(label);
   const content = (
     <span className={`identity-inline ${className}`.trim()}>
       <span className="identity-avatar identity-avatar--team">
-        <img src={image ?? proxyImageUrl(DEFAULT_TEAM_LOGO, { size: 128 })!} alt={label} loading="lazy" onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_TEAM_LOGO, { size: 128 })!; }} />
+        <img src={image ?? DEFAULT_TEAM_LOGO} alt={label} loading="lazy" onError={(e) => { e.currentTarget.src = DEFAULT_TEAM_LOGO; }} />
       </span>
       <span>{label}</span>
     </span>

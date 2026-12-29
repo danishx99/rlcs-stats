@@ -16,5 +16,5 @@ FROM team_scope
 WHERE team_scope.team_key IS NOT NULL AND team_scope.team_key != ''
 GROUP BY team_scope.team_key
 {{havingClause}}
-ORDER BY value {{sortDir}} NULLS LAST
+ORDER BY value {{sortDir}} NULLS LAST, id
 LIMIT {{limitParam}};

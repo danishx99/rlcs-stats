@@ -1,4 +1,5 @@
-import { resolveApiPath } from "../api";
+import availableImages from "../data/images.json";
+import { imagePath } from "./image-path";
 
 export function normalizeHandle(value?: string | null) {
   if (!value) return null;
@@ -26,65 +27,14 @@ export function normalizeSocialLink(value: string | null | undefined, type: "twi
   return `https://tiktok.com/@${cleaned}`;
 }
 
-export const DEFAULT_PLAYER_PHOTO = "https://rlesport.gg/downloads/player_pics/default_nologo.png";
-export const DEFAULT_TEAM_LOGO = "https://rlesport.gg/downloads/org_logos/default_team.jpg";
+export const DEFAULT_PLAYER_PHOTO = "/images/default-player.svg";
+export const DEFAULT_TEAM_LOGO = "/images/default-team.svg";
 
-type ProxyImageOptions = {
-  size?: number;
-};
+const AVAILABLE_IMAGES = new Set(availableImages);
 
-export function proxyImageUrl(value?: string | null, options?: ProxyImageOptions) {
-  const url = normalizeHandle(value);
-  if (!url) return null;
-  const optimized = optimizeLiquipediaImage(url, options?.size);
-  const encoded = encodeURIComponent(optimized);
-  const sizeQuery = options?.size && Number.isFinite(options.size) ? `&size=${Math.round(options.size)}` : "";
-  return `${resolveApiPath("/api/image")}?url=${encoded}${sizeQuery}`;
-}
-
-const LIQUIPEDIA_THUMB_PX = 600;
-const LIQUIPEDIA_MIN_THUMB_PX = 40;
-const LIQUIPEDIA_MAX_THUMB_PX = 1200;
-
-function normalizeThumbSize(size?: number) {
-  if (!Number.isFinite(size)) return LIQUIPEDIA_THUMB_PX;
-  const rounded = Math.round(size as number);
-  return Math.max(LIQUIPEDIA_MIN_THUMB_PX, Math.min(LIQUIPEDIA_MAX_THUMB_PX, rounded));
-}
-
-function optimizeLiquipediaImage(input: string, size?: number) {
-  try {
-    const url = new URL(input);
-    if (!url.hostname.endsWith("liquipedia.net") && !url.hostname.endsWith("liquipedia.org")) {
-      return input;
-    }
-    const thumbSize = normalizeThumbSize(size);
-
-    const path = url.pathname;
-    const thumbMarker = "/images/thumb/";
-    const rawMarker = "/images/";
-
-    if (path.includes(thumbMarker)) {
-      const idx = path.indexOf(thumbMarker);
-      const after = path.slice(idx + thumbMarker.length);
-      const parts = after.split("/").filter(Boolean);
-      if (parts.length < 3) return input;
-      const filename = parts[parts.length - 2];
-      const pathParts = parts.slice(0, -1);
-      return `${url.origin}${path.slice(0, idx)}${thumbMarker}${pathParts.join("/")}/${thumbSize}px-${filename}`;
-    }
-
-    if (path.includes(rawMarker)) {
-      const idx = path.indexOf(rawMarker);
-      const after = path.slice(idx + rawMarker.length);
-      const parts = after.split("/").filter(Boolean);
-      if (parts.length < 1) return input;
-      const filename = parts[parts.length - 1];
-      return `${url.origin}${path.slice(0, idx)}${thumbMarker}${parts.join("/")}/${thumbSize}px-${filename}`;
-    }
-
-    return input;
-  } catch {
-    return input;
-  }
+/** Local copy of an upstream photo or logo, or null when scripts/build-images.ts could not fetch it. */
+export function imageUrl(upstreamUrl?: string | null, options?: { size?: number }) {
+  if (!upstreamUrl) return null;
+  const path = imagePath(upstreamUrl.trim(), options?.size);
+  return AVAILABLE_IMAGES.has(path) ? path : null;
 }

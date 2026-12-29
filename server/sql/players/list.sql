@@ -1,4 +1,5 @@
-WITH base AS (
+-- NOT MATERIALIZED: this CTE is read twice, and materializing s.* would copy ~280 columns per row.
+WITH base AS NOT MATERIALIZED (
   SELECT
     s.*,
     {{playerKeyExpr}} AS player_key
@@ -21,6 +22,6 @@ SELECT
 FROM base
 LEFT JOIN players p ON p."Unique ID" = base.player_key
 GROUP BY base.player_key
-ORDER BY games DESC
+ORDER BY games DESC, id
 LIMIT {{limitParam}}
 OFFSET {{offsetParam}};

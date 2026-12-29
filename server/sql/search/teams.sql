@@ -8,18 +8,6 @@ WITH team_profiles_norm AS (
     AND TRIM(tp."Team Name") <> ''
   GROUP BY UPPER(TRIM(tp."Team Name"))
 ),
-series_dates AS (
-  SELECT
-    s.series_id,
-    UPPER(TRIM(s."Team")) AS team_norm,
-    MAX(s."Date") AS latest_date
-  FROM stats s
-  WHERE s.series_id IS NOT NULL
-    AND s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
-    {{where}}
-  GROUP BY s.series_id, UPPER(TRIM(s."Team"))
-),
 grouped AS (
   SELECT
     sr.series_id,
@@ -27,7 +15,6 @@ grouped AS (
     UPPER(TRIM(sr.team)) AS team_norm,
     sr.roster_id,
     sr.starters,
-    sd.latest_date,
     tpn.org_name,
     tpn.logo_url,
     CASE
@@ -36,15 +23,20 @@ grouped AS (
     END AS team_group_id,
     COALESCE(tpn.org_name, TRIM(sr.team)) AS display_name
   FROM series_roster sr
-  JOIN series_dates sd
-    ON sd.series_id = sr.series_id
-   AND sd.team_norm = UPPER(TRIM(sr.team))
   LEFT JOIN team_profiles_norm tpn
     ON tpn.team_norm = UPPER(TRIM(sr.team))
 ),
-matching_groups AS (
-  SELECT DISTINCT g.team_group_id
+-- Filter before touching stats: only the matching teams' series need a date.
+matching AS (
+  SELECT g.*, sd.latest_date
   FROM grouped g
+  JOIN LATERAL (
+    SELECT MAX(s."Date") AS latest_date, COUNT(*) AS rows_in_filter
+    FROM stats s
+    WHERE s.series_id = g.series_id
+      AND s."Team" = g.team_norm
+      {{where}}
+  ) sd ON sd.rows_in_filter > 0
   WHERE g.display_name ILIKE {{likeParam}}
      OR g.team_label ILIKE {{likeParam}}
 ),
@@ -55,8 +47,7 @@ ranked AS (
       PARTITION BY g.team_group_id
       ORDER BY g.latest_date DESC NULLS LAST, g.roster_id, g.team_label
     ) AS rn
-  FROM grouped g
-  JOIN matching_groups mg ON mg.team_group_id = g.team_group_id
+  FROM matching g
 ),
 latest_roster AS (
   SELECT *
@@ -71,7 +62,7 @@ starter_profiles AS (
   FROM latest_roster lr
   CROSS JOIN LATERAL unnest(lr.starters) AS starter_id
   LEFT JOIN players p ON p."Unique ID" = starter_id
-  LEFT JOIN stats s ON NULLIF(TRIM(s."Unique ID"), '') = starter_id
+  LEFT JOIN stats s ON s."Unique ID" = starter_id
   GROUP BY lr.team_group_id, starter_id
 )
 SELECT

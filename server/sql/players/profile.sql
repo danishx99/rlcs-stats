@@ -18,8 +18,31 @@ player_exists AS (
   SELECT 1 WHERE EXISTS (SELECT 1 FROM player_base)
 ),
 stats_base AS (
+  -- Only the columns used below: these CTEs are materialized, and s.* would copy ~280 columns per row.
+  -- event_key joins on one column: joining on season + split + event makes Postgres
+  -- multiply three guesses, expect 1 row, and pick a nested loop over ~30k rows.
   SELECT
-    s.*,
+    s.series_id,
+    s."Unique ID",
+    s."Player Name",
+    s."Season",
+    s."Split",
+    s."Event",
+    s."mode",
+    s."scope",
+    s."tier",
+    s."Stage",
+    s."Round",
+    s."Date",
+    s."Best of ",
+    s."Game Number",
+    s."Team",
+    s."Victory",
+    s."Goals_All Zones",
+    s."Assists_All Zones",
+    s."Saves_All Zones",
+    s."Kills_All Zones",
+    s."Season" || '|' || s."Split" || '|' || s."Event" AS event_key,
     {{playerKeyExpr}} AS player_key
   FROM stats s
   {{where}}
@@ -32,16 +55,16 @@ player_stats AS (
 player_stats_3s AS (
   SELECT *
   FROM player_stats
-  WHERE LOWER(TRIM("mode")) = '3s'
+  WHERE "mode" = '3s'
     AND "Team" IS NOT NULL
-    AND TRIM("Team") <> ''
+    AND "Team" <> ''
 ),
 stats_base_3s AS (
   SELECT *
   FROM stats_base
-  WHERE LOWER(TRIM("mode")) = '3s'
+  WHERE "mode" = '3s'
     AND "Team" IS NOT NULL
-    AND TRIM("Team") <> ''
+    AND "Team" <> ''
 ),
 first_appearance AS (
   SELECT
@@ -69,9 +92,7 @@ series_summary AS (
 ),
 player_events AS (
   SELECT DISTINCT
-    TRIM(season) AS season,
-    TRIM(split) AS split,
-    TRIM(event) AS event
+    season || '|' || split || '|' || event AS event_key
   FROM series_summary
 ),
 player_event_team AS (
@@ -98,41 +119,35 @@ event_base_scope AS (
   SELECT s.*
   FROM stats_base s
   JOIN player_events pe
-    ON TRIM(s."Season") IS NOT DISTINCT FROM pe.season
-   AND TRIM(s."Split") IS NOT DISTINCT FROM pe.split
-   AND TRIM(s."Event") IS NOT DISTINCT FROM pe.event
+    ON pe.event_key = s.event_key
   WHERE s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+    AND s."Team" <> ''
 ),
 event_has_playoffs AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    BOOL_OR(LOWER(TRIM("Stage")) LIKE '%playoff%') AS has_playoffs
+    event_key,
+    BOOL_OR(LOWER("Stage") LIKE '%playoff%') AS has_playoffs
   FROM event_base_scope
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event")
+  GROUP BY event_key
 ),
 event_scoped AS (
   SELECT ebs.*
   FROM event_base_scope ebs
   JOIN event_has_playoffs ehp
-    ON TRIM(ebs."Season") IS NOT DISTINCT FROM ehp.season
-   AND TRIM(ebs."Split") IS NOT DISTINCT FROM ehp.split
-   AND TRIM(ebs."Event") IS NOT DISTINCT FROM ehp.event
-  WHERE (ehp.has_playoffs AND LOWER(TRIM(ebs."Stage")) LIKE '%playoff%')
+    ON ehp.event_key = ebs.event_key
+  WHERE (ehp.has_playoffs AND LOWER(ebs."Stage") LIKE '%playoff%')
      OR (NOT ehp.has_playoffs)
 ),
 event_team_rounds AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    UPPER(TRIM("Team")) AS team_norm,
-    MIN(TRIM("Team")) AS team,
-    UPPER(TRIM("Round")) AS rnd,
+    "Season" AS season,
+    "Split" AS split,
+    "Event" AS event,
+    "Team" AS team_norm,
+    MIN("Team") AS team,
+    "Round" AS rnd,
     MAX("Date") AS round_date,
-    CASE UPPER(TRIM("Round"))
+    CASE "Round"
       WHEN 'GF'      THEN 100
       WHEN 'GF 1'    THEN 100
       WHEN 'GF1'     THEN 100
@@ -166,8 +181,8 @@ event_team_rounds AS (
     ) AS won_round
   FROM event_scoped
   WHERE "Round" IS NOT NULL
-    AND TRIM("Round") <> ''
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event"), UPPER(TRIM("Team")), UPPER(TRIM("Round"))
+    AND "Round" <> ''
+  GROUP BY "Season", "Split", "Event", "Team", "Round"
 ),
 event_team_latest AS (
   SELECT DISTINCT ON (season, split, event, team_norm)
@@ -200,9 +215,9 @@ event_classified AS (
       AND NOT etl.won_deepest
       AND NOT EXISTS (
         SELECT 1 FROM event_upper_only_losses eul
-        WHERE eul.season IS NOT DISTINCT FROM etl.season
-          AND eul.split IS NOT DISTINCT FROM etl.split
-          AND eul.event IS NOT DISTINCT FROM etl.event
+        WHERE eul.season = etl.season
+          AND eul.split = etl.split
+          AND eul.event = etl.event
           AND eul.team_norm = etl.team_norm
       )
     ) AS is_eliminated
@@ -222,9 +237,9 @@ event_placement_basis AS (
             FROM event_classified
             WHERE is_eliminated
           ) e
-          WHERE e.season IS NOT DISTINCT FROM ec.season
-            AND e.split IS NOT DISTINCT FROM ec.split
-            AND e.event IS NOT DISTINCT FROM ec.event
+          WHERE e.season = ec.season
+            AND e.split = ec.split
+            AND e.event = ec.event
             AND e.round_depth > ec.round_depth
         ),
         ec.round_depth
@@ -278,9 +293,9 @@ event_team_placements AS (
     END AS placement_end
   FROM event_placement_basis epb
   LEFT JOIN event_elim_ranges eer
-    ON eer.season IS NOT DISTINCT FROM epb.season
-   AND eer.split IS NOT DISTINCT FROM epb.split
-   AND eer.event IS NOT DISTINCT FROM epb.event
+    ON eer.season = epb.season
+   AND eer.split = epb.split
+   AND eer.event = epb.event
    AND eer.round_depth = epb.effective_depth
 ),
 player_event_placements AS (
@@ -291,18 +306,18 @@ player_event_placements AS (
     etp.placement_end
   FROM player_event_team pet
   LEFT JOIN event_team_placements etp
-    ON etp.season IS NOT DISTINCT FROM pet.season
-   AND etp.split IS NOT DISTINCT FROM pet.split
-   AND etp.event IS NOT DISTINCT FROM pet.event
+    ON etp.season = pet.season
+   AND etp.split = pet.split
+   AND etp.event = pet.event
    AND etp.team_norm = UPPER(TRIM(pet.team))
 ),
 completed_events AS (
   SELECT DISTINCT
-    LOWER(TRIM(sb."Season")) AS season_key,
-    LOWER(TRIM(sb."Split")) AS split_key,
-    LOWER(TRIM(sb."Event")) AS event_key
+    LOWER(sb."Season") AS season_key,
+    LOWER(sb."Split") AS split_key,
+    LOWER(sb."Event") AS event_key
   FROM stats_base sb
-  WHERE UPPER(TRIM(sb."Round")) IN ('GF', 'GF 1', 'GF1', 'GF 2', 'GF2')
+  WHERE sb."Round" IN ('GF', 'GF 1', 'GF1', 'GF 2', 'GF2')
 ),
 best_result AS (
   SELECT

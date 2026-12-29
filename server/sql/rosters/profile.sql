@@ -27,26 +27,39 @@ team_profiles_norm AS (
     AND TRIM(tp."Team Name") <> ''
   GROUP BY UPPER(TRIM(tp."Team Name"))
 ),
+-- Find the requested team's series first, so stats is read by index for only those series.
+requested_series AS (
+  SELECT sr.series_id, sr.team
+  FROM series_roster sr
+  LEFT JOIN team_profiles_norm tpn
+    ON tpn.team_norm = UPPER(TRIM(sr.team))
+  JOIN params p
+    ON p.team_group_id = CASE
+      WHEN tpn.org_name IS NOT NULL THEN 'org:' || tpn.team_norm
+      ELSE 'roster:' || sr.roster_id
+    END
+),
 series_meta AS (
   SELECT
     s.series_id,
-    UPPER(TRIM(s."Team")) AS team_norm,
-    MIN(TRIM(s."Team")) AS team_label,
+    s."Team" AS team_norm,
+    MIN(s."Team") AS team_label,
     MAX(s."Date") AS match_date,
-    MAX(NULLIF(TRIM(s."Season"), '')) AS season,
-    MAX(NULLIF(TRIM(s."Split"), '')) AS split,
-    MAX(NULLIF(TRIM(s."Event"), '')) AS event,
-    MAX(NULLIF(TRIM(s."Stage"), '')) AS stage,
-    MIN(NULLIF(TRIM(s."Round"), '')) AS round,
-    MAX(NULLIF(TRIM(s."scope"), '')) AS scope,
-    MAX(NULLIF(TRIM(s."tier"), '')) AS tier,
+    MAX(NULLIF(s."Season", '')) AS season,
+    MAX(NULLIF(s."Split", '')) AS split,
+    MAX(NULLIF(s."Event", '')) AS event,
+    MAX(NULLIF(s."Stage", '')) AS stage,
+    MIN(NULLIF(s."Round", '')) AS round,
+    MAX(NULLIF(s."scope", '')) AS scope,
+    MAX(NULLIF(s."tier", '')) AS tier,
     MAX(COALESCE(s."Best of ", 0)) AS best_of
-  FROM stats s
-  WHERE s.series_id IS NOT NULL
-    AND s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+  FROM requested_series rs
+  JOIN stats s
+    ON s.series_id = rs.series_id
+   AND s."Team" = rs.team
+  WHERE true
     {{where}}
-  GROUP BY s.series_id, UPPER(TRIM(s."Team"))
+  GROUP BY s.series_id, s."Team"
 ),
 grouped_series AS (
   SELECT
@@ -93,7 +106,7 @@ group_scope AS (
 scope_stats AS (
   SELECT
     s.*,
-    NULLIF(TRIM(s."Unique ID"), '') AS player_key,
+    NULLIF(s."Unique ID", '') AS player_key,
     gs.roster_id,
     gs.season,
     gs.split,
@@ -106,7 +119,7 @@ scope_stats AS (
   FROM stats s
   JOIN group_scope gs
     ON gs.series_id = s.series_id
-   AND gs.team_norm = UPPER(TRIM(s."Team"))
+   AND gs.team_norm = s."Team"
 ),
 group_identity AS (
   SELECT
@@ -212,52 +225,55 @@ first_appearance AS (
 ),
 roster_events AS (
   SELECT DISTINCT
-    gs.season,
-    gs.split,
-    gs.event
+    gs.season || '|' || gs.split || '|' || gs.event AS event_key
   FROM group_scope gs
   WHERE gs.season IS NOT NULL
     AND gs.event IS NOT NULL
     AND COALESCE(gs.scope, '') <> 'international'
 ),
 event_all_stats AS (
-  SELECT s.*
+  -- Only the columns used below: these CTEs are materialized, and s.* would copy ~280 columns per row.
+  -- event_key joins on one column: joining on season + split + event makes Postgres
+  -- multiply three guesses, expect 1 row, and pick a nested loop over ~30k rows.
+  SELECT
+    s."Season" || '|' || s."Split" || '|' || s."Event" AS event_key,
+    s."Season",
+    s."Split",
+    s."Event",
+    s."Stage",
+    s."Round",
+    s."Team",
+    s."Victory"
   FROM stats s
   JOIN roster_events re
-    ON TRIM(s."Season") IS NOT DISTINCT FROM re.season
-   AND TRIM(s."Split") IS NOT DISTINCT FROM re.split
-   AND TRIM(s."Event") IS NOT DISTINCT FROM re.event
+    ON re.event_key = s."Season" || '|' || s."Split" || '|' || s."Event"
   WHERE s.series_id IS NOT NULL
     AND s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+    AND s."Team" <> ''
 ),
 event_has_playoffs AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    BOOL_OR(LOWER(TRIM("Stage")) LIKE '%playoff%') AS has_playoffs
+    event_key,
+    BOOL_OR(LOWER("Stage") LIKE '%playoff%') AS has_playoffs
   FROM event_all_stats
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event")
+  GROUP BY event_key
 ),
 event_scoped AS (
   SELECT eas.*
   FROM event_all_stats eas
   JOIN event_has_playoffs ehp
-    ON TRIM(eas."Season") IS NOT DISTINCT FROM ehp.season
-   AND TRIM(eas."Split") IS NOT DISTINCT FROM ehp.split
-   AND TRIM(eas."Event") IS NOT DISTINCT FROM ehp.event
-  WHERE (ehp.has_playoffs AND LOWER(TRIM(eas."Stage")) LIKE '%playoff%')
+    ON ehp.event_key = eas.event_key
+  WHERE (ehp.has_playoffs AND LOWER(eas."Stage") LIKE '%playoff%')
      OR (NOT ehp.has_playoffs)
 ),
 event_team_rounds AS (
   SELECT
-    TRIM("Season") AS season,
-    TRIM("Split") AS split,
-    TRIM("Event") AS event,
-    UPPER(TRIM("Team")) AS team_norm,
-    UPPER(TRIM("Round")) AS rnd,
-    CASE UPPER(TRIM("Round"))
+    "Season" AS season,
+    "Split" AS split,
+    "Event" AS event,
+    "Team" AS team_norm,
+    "Round" AS rnd,
+    CASE "Round"
       WHEN 'GF'      THEN 100
       WHEN 'GF 1'    THEN 100
       WHEN 'GF1'     THEN 100
@@ -291,8 +307,8 @@ event_team_rounds AS (
     ) AS won_round
   FROM event_scoped
   WHERE "Round" IS NOT NULL
-    AND TRIM("Round") <> ''
-  GROUP BY TRIM("Season"), TRIM("Split"), TRIM("Event"), UPPER(TRIM("Team")), UPPER(TRIM("Round"))
+    AND "Round" <> ''
+  GROUP BY "Season", "Split", "Event", "Team", "Round"
 ),
 event_team_latest AS (
   SELECT DISTINCT ON (season, split, event, team_norm)
@@ -323,9 +339,9 @@ event_classified AS (
       AND NOT etl.won_deepest
       AND NOT EXISTS (
         SELECT 1 FROM event_upper_only_losses eul
-        WHERE eul.season IS NOT DISTINCT FROM etl.season
-          AND eul.split IS NOT DISTINCT FROM etl.split
-          AND eul.event IS NOT DISTINCT FROM etl.event
+        WHERE eul.season = etl.season
+          AND eul.split = etl.split
+          AND eul.event = etl.event
           AND eul.team_norm = etl.team_norm
       )
     ) AS is_eliminated
@@ -345,9 +361,9 @@ event_placement_basis AS (
             FROM event_classified
             WHERE is_eliminated
           ) e
-          WHERE e.season IS NOT DISTINCT FROM ec.season
-            AND e.split IS NOT DISTINCT FROM ec.split
-            AND e.event IS NOT DISTINCT FROM ec.event
+          WHERE e.season = ec.season
+            AND e.split = ec.split
+            AND e.event = ec.event
             AND e.round_depth > ec.round_depth
         ),
         ec.round_depth
@@ -396,9 +412,9 @@ event_team_placements AS (
     END AS placement_end
   FROM event_placement_basis epb
   LEFT JOIN event_elim_ranges eer
-    ON eer.season IS NOT DISTINCT FROM epb.season
-   AND eer.split IS NOT DISTINCT FROM epb.split
-   AND eer.event IS NOT DISTINCT FROM epb.event
+    ON eer.season = epb.season
+   AND eer.split = epb.split
+   AND eer.event = epb.event
    AND eer.round_depth = epb.effective_depth
 ),
 roster_team_norms AS (

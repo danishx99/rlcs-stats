@@ -155,31 +155,31 @@ export function buildSeriesFilterClauses(filters: SeriesFilters, alias: string, 
   const values: Array<string | number> = [];
 
   if (flags.mode && filters.mode) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "mode")})) = LOWER($${values.length + 1})`);
-    values.push(filters.mode);
+    clauses.push(`${columnRef(alias, "mode")} = $${values.length + 1}`);
+    values.push(filters.mode.toLowerCase());
   }
   if (flags.scope && filters.scope) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "scope")})) = LOWER($${values.length + 1})`);
-    values.push(filters.scope);
+    clauses.push(`${columnRef(alias, "scope")} = $${values.length + 1}`);
+    values.push(filters.scope.toLowerCase());
   }
   if (flags.tier && filters.tier) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "tier")})) = LOWER($${values.length + 1})`);
-    values.push(filters.tier);
+    clauses.push(`${columnRef(alias, "tier")} = $${values.length + 1}`);
+    values.push(filters.tier.toLowerCase());
   }
   if (flags.season && filters.season) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "Season")})) = LOWER($${values.length + 1})`);
+    clauses.push(`${columnRef(alias, "Season")} = $${values.length + 1}`);
     values.push(filters.season);
   }
   if (flags.split && filters.split) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "Split")})) = LOWER($${values.length + 1})`);
+    clauses.push(`${columnRef(alias, "Split")} = $${values.length + 1}`);
     values.push(filters.split);
   }
   if (flags.event && filters.event) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "Event")})) = LOWER($${values.length + 1})`);
+    clauses.push(`${columnRef(alias, "Event")} = $${values.length + 1}`);
     values.push(filters.event);
   }
   if (flags.stage && filters.stage) {
-    clauses.push(`LOWER(TRIM(${columnRef(alias, "Stage")})) = LOWER($${values.length + 1})`);
+    clauses.push(`${columnRef(alias, "Stage")} = $${values.length + 1}`);
     values.push(filters.stage);
   }
 

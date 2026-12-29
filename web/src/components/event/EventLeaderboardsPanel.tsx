@@ -180,7 +180,7 @@ export default function EventLeaderboardsPanel({
                   <Leaderboard data={data} showTeamLogos={false} showTeams={false} playerImageSize="large" />
                 )}
                 {!isLoading && data && data.rows.length === 0 && (
-                  <p className="dash-search-status">No data for this stat.</p>
+                  <p className="empty">No data for this stat.</p>
                 )}
               </div>
             );

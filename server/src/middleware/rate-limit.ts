@@ -11,12 +11,6 @@ export const FEEDBACK_SUBMIT_LIMIT = {
   windowMs: 60_000
 } as const;
 
-/** PATCH /api/feedback/:id — admin-ish, more lenient. */
-export const FEEDBACK_UPDATE_LIMIT = {
-  capacity: 30,
-  windowMs: 60_000
-} as const;
-
 /** Drop buckets idle for this long to keep the map bounded. */
 const BUCKET_IDLE_TTL_MS = 60 * 60 * 1000; // 1 hour
 /** How often the sweeper runs. */

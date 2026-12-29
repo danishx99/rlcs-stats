@@ -217,11 +217,10 @@ export default function StatPage() {
   const sortLabel = sort === "asc" ? "Lowest" : "Top";
   const showingAll = limit >= 50;
   const targetLimit = showingAll ? 10 : 50;
-  const limitLabel = showingAll ? "Top 50" : `Top ${limit}`;
 
   // Subheading describes active filter scope.
   const subheadingParts = [
-    `${sortLabel} ${limitLabel} ${typeLabel}`,
+    `${sortLabel} ${limit} ${typeLabel}`,
     modeLabel,
     season || null,
     split || null,
@@ -254,11 +253,7 @@ export default function StatPage() {
   }, [categories, isAtCap, orderedStats]);
 
   return (
-    <div className="page page-no-nav">
-      <button className="ghost back-button" onClick={() => navigate("/")}>
-        &larr; Back to Dashboard
-      </button>
-
+    <div className="page">
       <div>
         <h1 className="page-heading" style={{ marginBottom: 10 }}>Leaderboards</h1>
         <div className="page-heading-sub" style={{ marginTop: 8 }}>
@@ -439,8 +434,6 @@ export default function StatPage() {
           />
         </div>
       </div>
-
-      <div className="section-divider" />
 
       {metaLoading && !meta ? <PanelState state="loading" message="Loading filter options..." /> : null}
       {metaError ? <PanelState state="error" message={metaError} /> : null}

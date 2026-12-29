@@ -2,30 +2,31 @@ WITH base AS (
   SELECT
     s.series_id,
     s."Date"::date AS match_date,
-    TRIM(s."mode") AS mode,
-    TRIM(s."scope") AS scope,
-    TRIM(s."tier") AS tier,
-    TRIM(s."Season") AS season,
-    TRIM(s."Split") AS split,
-    TRIM(s."Event") AS event,
-    TRIM(s."Stage") AS stage,
-    TRIM(s."Round") AS round,
+    s."mode" AS mode,
+    s."scope" AS scope,
+    s."tier" AS tier,
+    s."Season" AS season,
+    s."Split" AS split,
+    s."Event" AS event,
+    s."Stage" AS stage,
+    s."Round" AS round,
     s."Day" AS day,
     s."Best of " AS best_of,
     s."Game Number" AS game_number,
-    UPPER(TRIM(s."Team")) AS team_norm,
-    TRIM(s."Team") AS team_label,
+    s."Team" AS team,
     s."Victory" AS victory,
     COALESCE(s."Goals_All Zones", 0) AS goals
   FROM stats s
   WHERE s.series_id IS NOT NULL
     AND s."Team" IS NOT NULL
-    AND TRIM(s."Team") <> ''
+    AND s."Team" <> ''
     {{where}}
 ),
-series_meta AS (
+-- Collapse to one row per series + team first, so counting teams needs no sort of every stats row.
+series_teams AS (
   SELECT
     b.series_id,
+    b.team,
     MIN(b.match_date) AS date,
     MIN(NULLIF(b.mode, '')) AS mode,
     MIN(NULLIF(b.scope, '')) AS scope,
@@ -36,78 +37,68 @@ series_meta AS (
     MIN(NULLIF(b.stage, '')) AS stage,
     MIN(NULLIF(b.round, '')) AS round,
     MIN(b.day) AS day,
-    MAX(b.best_of) AS best_of,
-    MIN(b.team_norm) AS team_a,
-    MAX(b.team_norm) AS team_b
-  FROM base b
-  GROUP BY b.series_id
-  HAVING COUNT(DISTINCT b.team_norm) = 2
-),
-series_team_labels AS (
-  SELECT
-    sm.series_id,
-    MIN(b.team_label) FILTER (WHERE b.team_norm = sm.team_a) AS team_a_label,
-    MIN(b.team_label) FILTER (WHERE b.team_norm = sm.team_b) AS team_b_label
-  FROM series_meta sm
-  JOIN base b ON b.series_id = sm.series_id
-  GROUP BY sm.series_id
-),
-game_team_results AS (
-  SELECT
-    b.series_id,
-    b.game_number,
-    b.team_norm AS team,
-    bool_or(b.victory) AS team_won,
-    SUM(b.goals) AS team_goals,
     MAX(b.best_of) AS best_of
   FROM base b
-  JOIN series_meta sm
-    ON sm.series_id = b.series_id
-    AND b.team_norm IN (sm.team_a, sm.team_b)
+  GROUP BY b.series_id, b.team
+),
+series_meta AS (
+  SELECT
+    t.series_id,
+    MIN(t.date) AS date,
+    MIN(t.mode) AS mode,
+    MIN(t.scope) AS scope,
+    MIN(t.tier) AS tier,
+    MIN(t.season) AS season,
+    MIN(t.split) AS split,
+    MIN(t.event) AS event,
+    MIN(t.stage) AS stage,
+    MIN(t.round) AS round,
+    MIN(t.day) AS day,
+    MAX(t.best_of) AS best_of,
+    MIN(t.team) AS team_a,
+    MAX(t.team) AS team_b,
+    COUNT(*) AS team_count
+  FROM series_teams t
+  GROUP BY t.series_id
+),
+games AS (
+  SELECT
+    b.series_id,
+    MAX(b.best_of) AS best_of,
+    BOOL_OR(b.team = sm.team_a) AND BOOL_OR(b.team = sm.team_b) AS both_teams_recorded,
+    COALESCE(BOOL_OR(b.victory) FILTER (WHERE b.team = sm.team_a), false) AS team_a_flagged,
+    COALESCE(BOOL_OR(b.victory) FILTER (WHERE b.team = sm.team_b), false) AS team_b_flagged,
+    SUM(b.goals) FILTER (WHERE b.team = sm.team_a) AS team_a_goals,
+    SUM(b.goals) FILTER (WHERE b.team = sm.team_b) AS team_b_goals
+  FROM base b
+  JOIN series_meta sm ON sm.series_id = b.series_id
   WHERE b.game_number IS NOT NULL
-  GROUP BY b.series_id, b.game_number, b.team_norm
+  GROUP BY b.series_id, b.game_number
 ),
-game_outcomes AS (
-  SELECT
-    gtr.series_id,
-    gtr.game_number,
-    MAX(gtr.best_of) AS best_of,
-    COUNT(*) AS team_count,
-    SUM(CASE WHEN gtr.team_won THEN 1 ELSE 0 END) AS winner_flags,
-    MAX(gtr.team_goals) AS max_goals,
-    MIN(gtr.team_goals) AS min_goals,
-    MAX(gtr.team) FILTER (WHERE gtr.team_won) AS flagged_winner_team
-  FROM game_team_results gtr
-  GROUP BY gtr.series_id, gtr.game_number
-),
-goal_winners AS (
-  SELECT
-    gtr.series_id,
-    gtr.game_number,
-    MAX(gtr.team) AS goal_winner_team
-  FROM game_team_results gtr
-  JOIN game_outcomes go
-    ON go.series_id = gtr.series_id
-    AND go.game_number = gtr.game_number
-  WHERE gtr.team_goals = go.max_goals
-  GROUP BY gtr.series_id, gtr.game_number
-  HAVING COUNT(*) = 1
-),
+-- The winner comes from the Victory flag, or from goals when neither team is flagged.
 game_winners AS (
   SELECT
-    go.series_id,
-    go.game_number,
-    go.best_of,
-    CASE
-      WHEN go.team_count <> 2 THEN NULL
-      WHEN go.winner_flags = 1 THEN go.flagged_winner_team
-      WHEN go.winner_flags = 0 AND go.max_goals <> go.min_goals THEN gw.goal_winner_team
-      ELSE NULL
-    END AS winner_team
-  FROM game_outcomes go
-  LEFT JOIN goal_winners gw
-    ON gw.series_id = go.series_id
-    AND gw.game_number = go.game_number
+    g.series_id,
+    g.best_of,
+    g.both_teams_recorded AND (
+      (g.team_a_flagged AND NOT g.team_b_flagged)
+      OR (NOT g.team_a_flagged AND NOT g.team_b_flagged AND g.team_a_goals > g.team_b_goals)
+    ) AS team_a_won,
+    g.both_teams_recorded AND (
+      (g.team_b_flagged AND NOT g.team_a_flagged)
+      OR (NOT g.team_a_flagged AND NOT g.team_b_flagged AND g.team_b_goals > g.team_a_goals)
+    ) AS team_b_won
+  FROM games g
+),
+series_scores AS (
+  SELECT
+    gw.series_id,
+    MAX(gw.best_of) AS best_of,
+    COUNT(*) FILTER (WHERE gw.team_a_won) AS team_a_wins,
+    COUNT(*) FILTER (WHERE gw.team_b_won) AS team_b_wins,
+    COUNT(*) AS games_recorded
+  FROM game_winners gw
+  GROUP BY gw.series_id
 ),
 series_totals AS (
   SELECT
@@ -122,29 +113,16 @@ series_totals AS (
     sm.stage,
     sm.round,
     sm.day,
-    COALESCE(MAX(gw.best_of), sm.best_of) AS best_of,
+    COALESCE(ss.best_of, sm.best_of) AS best_of,
     sm.team_a,
     sm.team_b,
-    COUNT(*) FILTER (WHERE gw.winner_team = sm.team_a) AS team_a_wins,
-    COUNT(*) FILTER (WHERE gw.winner_team = sm.team_b) AS team_b_wins,
-    COUNT(DISTINCT gw.game_number) AS games_recorded
+    COALESCE(ss.team_a_wins, 0) AS team_a_wins,
+    COALESCE(ss.team_b_wins, 0) AS team_b_wins,
+    COALESCE(ss.games_recorded, 0) AS games_recorded
   FROM series_meta sm
-  LEFT JOIN game_winners gw ON gw.series_id = sm.series_id
-  GROUP BY
-    sm.series_id,
-    sm.date,
-    sm.mode,
-    sm.scope,
-    sm.tier,
-    sm.season,
-    sm.split,
-    sm.event,
-    sm.stage,
-    sm.round,
-    sm.day,
-    sm.best_of,
-    sm.team_a,
-    sm.team_b
+  LEFT JOIN series_scores ss ON ss.series_id = sm.series_id
+  -- Filter here, not with HAVING above: Postgres would expect 1 series and choose slow plans.
+  WHERE sm.team_count = 2
 )
 SELECT
   st.series_id,
@@ -167,12 +145,11 @@ SELECT
   st.round,
   st.day,
   st.best_of,
-  COALESCE(stl.team_a_label, st.team_a) AS team_a,
-  COALESCE(stl.team_b_label, st.team_b) AS team_b,
+  st.team_a,
+  st.team_b,
   st.team_a_wins,
   st.team_b_wins,
   st.games_recorded
 FROM series_totals st
-LEFT JOIN series_team_labels stl ON stl.series_id = st.series_id
 {{seriesWhere}}
 ORDER BY st.date DESC NULLS LAST, st.series_id DESC;

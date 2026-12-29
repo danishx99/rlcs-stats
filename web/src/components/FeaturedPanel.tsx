@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { FeaturedResponse } from "../types/api";
 import { formatStat } from "../utils/format";
-import { proxyImageUrl, DEFAULT_PLAYER_PHOTO } from "../utils/normalize";
+import { imageUrl, DEFAULT_PLAYER_PHOTO } from "../utils/normalize";
 import TeamNameWithLogo from "./TeamNameWithLogo";
 
 type FeaturedPanelProps = {
@@ -14,7 +14,7 @@ export default function FeaturedPanel({ data }: FeaturedPanelProps) {
   return (
     <div className="featured-cards">
       {cards.map((row, index) => {
-        const imgSrc = proxyImageUrl(row.photoUrl);
+        const imgSrc = imageUrl(row.photoUrl);
         return (
           <Link
             key={row.id}
@@ -23,7 +23,7 @@ export default function FeaturedPanel({ data }: FeaturedPanelProps) {
             to={`/players/${encodeURIComponent(row.id)}`}
           >
             <div className="featured-card-photo">
-              <img src={imgSrc ?? proxyImageUrl(DEFAULT_PLAYER_PHOTO)!} alt={row.label} loading="lazy" onError={(e) => { e.currentTarget.src = proxyImageUrl(DEFAULT_PLAYER_PHOTO)!; }} />
+              <img src={imgSrc ?? DEFAULT_PLAYER_PHOTO} alt={row.label} loading="lazy" onError={(e) => { e.currentTarget.src = DEFAULT_PLAYER_PHOTO; }} />
             </div>
             <div className="featured-card-info">
               <strong>{row.label}</strong>

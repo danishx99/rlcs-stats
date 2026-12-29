@@ -18,7 +18,7 @@ export type PlayerSeasonPanelProps = {
 };
 
 /**
- * "Perf by Season" card on the player profile page. Stat mode / game mode / LAN toggle
+ * "Seasons" card on the player profile page. Stat mode / game mode / LAN toggle
  * + season-by-season table. Fetching is owned by the parent PlayerPage.
  */
 export default function PlayerSeasonPanel({
@@ -37,7 +37,7 @@ export default function PlayerSeasonPanel({
   return (
     <section className="panel player-season-card">
       <div className="section-header player-season-header">
-        <h2>Perf by Season</h2>
+        <h2>Seasons</h2>
         <div className="profile-filter-row">
           <div className="toggle">
             <button
